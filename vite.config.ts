@@ -9,18 +9,19 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
-        'wallet.svg',
+        'finity.svg',
         'apple-touch-icon.png',
         'pwa-192x192.png',
         'pwa-512x512.png',
         'pwa-maskable-512x512.png',
       ],
       manifest: {
-        name: 'Duit Gua - Pengelola Keuangan Pribadi',
-        short_name: 'Duit Gua',
-        description: 'Aplikasi pengelola keuangan pribadi cerdas mobile-first, anti bokek dan tertata rapi.',
-        theme_color: '#047857',
-        background_color: '#fdfbf7',
+        name: 'Finity',
+        short_name: 'Finity',
+        lang: 'id',
+        description: 'Catat pemasukan dan pengeluaran, pantau saldo dompet, dan atur anggaran bulanan dengan Finity.',
+        theme_color: '#0b1020',
+        background_color: '#f6f7fc',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -45,23 +46,23 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: 'Catat Pengeluaran',
+            name: 'Catat pengeluaran',
             short_name: 'Catat',
-            description: 'Catat pengeluaran baru langsung',
+            description: 'Tambahkan pengeluaran baru',
             url: '/?action=add-tx',
             icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }],
           },
           {
-            name: 'Catat Jajan',
+            name: 'Catat jajan',
             short_name: 'Jajan',
-            description: 'Catat nongkrong dan jajan santai',
+            description: 'Tambahkan pengeluaran untuk jajan',
             url: '/?action=add-jajan',
             icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }],
           },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -52,7 +52,7 @@ export const CategoryExpenseChart: React.FC<CategoryExpenseChartProps> = ({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
+      <CardHeader className="flex flex-row flex-wrap gap-2 items-center justify-between pb-3">
         <div>
           <CardTitle>Proporsi Pengeluaran</CardTitle>
           <CardDescription>Kategori pengeluaran terbesar periode ini</CardDescription>
@@ -63,7 +63,7 @@ export const CategoryExpenseChart: React.FC<CategoryExpenseChartProps> = ({
       </CardHeader>
 
       <CardContent>
-        <div className="flex flex-col sm:flex-row items-center gap-6">
+        <div className="flex flex-col xl:flex-row items-center gap-6">
           {/* SVG Donut */}
           <div className="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-label="Grafik Donut Pengeluaran">
@@ -110,8 +110,8 @@ export const CategoryExpenseChart: React.FC<CategoryExpenseChartProps> = ({
           <div className="flex-1 w-full flex flex-col gap-2.5">
             {sortedCategories.slice(0, 5).map((item) => (
               <div key={item.id} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 truncate max-w-[60%]">
+                <div className="flex flex-wrap gap-1 items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
                       className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                       style={{ backgroundColor: item.color }}

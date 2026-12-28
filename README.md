@@ -1,23 +1,23 @@
 <p align="center">
-  <img src="public/pwa-192x192.png" width="96" height="96" alt="Logo Duit Gua" style="border-radius: 20px;" />
+  <img src="public/pwa-192x192.png" width="96" height="96" alt="Logo Finity" style="border-radius: 20px;" />
 </p>
 
-<h1 align="center">Duit Gua (v1.2.2)</h1>
+<h1 align="center">Finity (v2.0.0)</h1>
 
 <p align="center">
-  <strong>Aplikasi Pengelola Keuangan Pribadi Mobile-First</strong><br />
-  Pencatatan keuangan harian cerdas, anti bokek, bertema <em>Soft Neo-Brutalism</em>, dan dapat diinstal langsung di HP (PWA).
+  <strong>Catatan keuangan pribadi</strong><br />
+  Catat transaksi, kelola dompet, dan pantau anggaran bulanan dari HP atau komputer.
 </p>
 
 <p align="center">
-  <img src="docs/preview-mobile.png" width="340" alt="Pratinjau Duit Gua Mobile" style="border-radius: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);" />
+  <img src="docs/preview-mobile.png" width="340" alt="Finity di ponsel" style="border-radius: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);" />
 </p>
 
 ---
 
-## Fitur Utama V1
+## Fitur utama
 
-- **Tampilan Mobile-First & Soft Neo-Brutalism**: Desain modern dengan garis tegas, bayangan taktil, dan navigasi bawah yang nyaman untuk pengoperasian satu tangan di HP. Mendukung Mode Terang & Gelap.
+- **Tampilan Mobile-First & desain responsif**: Desain modern dengan garis tegas, bayangan taktil, dan navigasi bawah yang nyaman untuk pengoperasian satu tangan di HP. Mendukung Mode Terang & Gelap.
 - **PWA (Bisa Diinstal di HP)**: Dapat dipasang langsung di layar utama smartphone (Android & iPhone) tanpa perlu download dari Play Store/App Store. Berjalan mulus secara *standalone*.
 - **Login** menggunakan akun Google atau email dan kata sandi.
 - **Sinkronisasi realtime** menggunakan Cloud Firestore. Perubahan memerlukan koneksi dan konfirmasi server. Gunakan akun yang sama di setiap perangkat.

@@ -9,6 +9,8 @@ export interface Wallet {
   balance: number;
   color: string;
   accountNumber?: string;
+  providerId?: string;
+  heroId?: string;
 }
 
 export interface Category {

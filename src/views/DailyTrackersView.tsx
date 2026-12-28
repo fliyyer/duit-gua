@@ -1,11 +1,9 @@
+import { Art } from '../components/FinanceIcon';
 import React, { useState } from 'react';
 import { AppState, DailyExpenseItem, JajanItem } from '../types';
 import { Icon } from '../components/Icon';
 import {
   formatRupiah,
-  formatMonthIndo,
-  getNextMonth,
-  getPrevMonth,
   formatDateIndo,
 } from '../utils/currency';
 import { Card } from '../components/ui/card';
@@ -16,7 +14,6 @@ import { Popconfirm } from '../components/Popconfirm';
 
 interface DailyTrackersViewProps {
   state: AppState;
-  onSelectMonth: (month: string) => void;
   onOpenAddDailyExpense: () => void;
   onEditDailyExpense: (item: DailyExpenseItem) => void;
   onDeleteDailyExpense: (id: string) => void;
@@ -27,7 +24,6 @@ interface DailyTrackersViewProps {
 
 export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
   state,
-  onSelectMonth,
   onOpenAddDailyExpense,
   onEditDailyExpense,
   onDeleteDailyExpense,
@@ -60,120 +56,36 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Month Navigation & Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl bg-card border-2 border-border shadow-brutal">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onSelectMonth(getPrevMonth(currentMonth))}
-            className="h-9 w-9 rounded-lg shadow-brutal-xs"
-            title="Bulan Sebelumnya"
-            aria-label="Bulan Sebelumnya"
-          >
-            <Icon name="chevron-left" className="w-4 h-4" />
-          </Button>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/50 border-2 border-border shadow-brutal-xs">
-            <Icon name="calendar" className="w-4 h-4 text-primary" />
-            <span className="text-sm font-bold text-foreground">
-              {formatMonthIndo(currentMonth)}
-            </span>
-          </div>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => onSelectMonth(getNextMonth(currentMonth))}
-            className="h-9 w-9 rounded-lg shadow-brutal-xs"
-            title="Bulan Berikutnya"
-            aria-label="Bulan Berikutnya"
-          >
-            <Icon name="chevron-right" className="w-4 h-4" />
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
-          <Button
-            onClick={onOpenAddDailyExpense}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-lg gap-1.5 shadow-brutal-sm px-2.5 sm:px-4"
-          >
-            <Icon name="plus" className="w-4 h-4 shrink-0" />
-            <span className="truncate">Belanja Harian</span>
-          </Button>
-
-          <Button
-            onClick={onOpenAddJajan}
-            className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-lg gap-1.5 shadow-brutal-sm px-2.5 sm:px-4"
-          >
-            <Icon name="coffee" className="w-4 h-4 shrink-0" />
-            <span className="truncate">Jajan / Kopi</span>
-          </Button>
-        </div>
+      <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+        <Button onClick={onOpenAddDailyExpense} className="gap-1.5">
+          <Icon name="plus" className="size-4" />Belanja harian
+        </Button>
+        <Button onClick={onOpenAddJajan} variant="outline" className="gap-1.5">
+          <Icon name="coffee" className="size-4" />Jajan
+        </Button>
       </div>
-
-      {/* Top Combined Summary Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <Card className="p-3 sm:p-4 min-w-0">
-          <span className="text-[11px] font-bold text-muted-foreground block mb-1 truncate">
-            Pengeluaran Sehari-Hari
-          </span>
-          <p className="text-sm sm:text-lg md:text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums truncate font-heading">
-            {formatRupiah(totalDailyExpense)}
-          </p>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
-            Bulan {formatMonthIndo(currentMonth)}
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 min-w-0">
-          <span className="text-[11px] font-bold text-muted-foreground block mb-1 truncate">
-            Transaksi Sehari-Hari
-          </span>
-          <p className="text-sm sm:text-lg md:text-xl font-extrabold text-foreground tabular-nums truncate font-heading">
-            {totalDailyCount} Transaksi
-          </p>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
-            Frekuensi belanja harian
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 min-w-0">
-          <span className="text-[11px] font-bold text-muted-foreground block mb-1 truncate">
-            Biaya Jajan & Nongkrong
-          </span>
-          <p className="text-sm sm:text-lg md:text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums truncate font-heading">
-            {formatRupiah(totalJajanAmount)}
-          </p>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
-            Kopi, makan luar, hiburan
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 min-w-0">
-          <span className="text-[11px] font-bold text-muted-foreground block mb-1 truncate">
-            Frekuensi Jajan
-          </span>
-          <p className="text-sm sm:text-lg md:text-xl font-extrabold text-foreground tabular-nums truncate font-heading">
-            {totalJajanCount} Kali Jajan
-          </p>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
-            Total sesi nongkrong
-          </span>
-        </Card>
-      </div>
+      <Card className="grid grid-cols-2 divide-x py-4">
+        <div className="px-2 sm:px-5">
+          <p className="text-xs text-muted-foreground">Belanja harian</p>
+          <p className="font-bold mt-1 tabular-nums">{formatRupiah(totalDailyExpense)}</p>
+        </div>
+        <div className="px-2 sm:px-5">
+          <p className="text-xs text-muted-foreground">Jajan</p>
+          <p className="font-bold mt-1 tabular-nums">{formatRupiah(totalJajanAmount)}</p>
+        </div>
+      </Card>
 
       {/* Mobile Tab Switcher (Visible on mobile only; on desktop, both are displayed side-by-side!) */}
       <div className="lg:hidden">
         <Tabs value={activeMobileTab} onValueChange={(v) => setActiveMobileTab(v as 'daily' | 'jajan')}>
-          <TabsList className="w-full grid grid-cols-2 h-11">
+          <TabsList className="w-full grid grid-cols-2 h-auto">
             <TabsTrigger value="daily" className="text-xs font-semibold gap-1.5">
               <Icon name="shopping-bag" className="w-3.5 h-3.5" />
-              <span>Sehari-Hari ({totalDailyCount})</span>
+              <span>Harian ({totalDailyCount})</span>
             </TabsTrigger>
             <TabsTrigger value="jajan" className="text-xs font-semibold gap-1.5">
               <Icon name="coffee" className="w-3.5 h-3.5" />
-              <span>Jajan & Nongkrong ({totalJajanCount})</span>
+              <span>Jajan ({totalJajanCount})</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -181,7 +93,7 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
 
       {/* Trackers Content: Side-by-Side on Desktop (lg:grid-cols-2), Tab-switched or stacked on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* TRACKER 1: Tracker Pengeluaran Sehari-Hari */}
+        {/* TRACKER 1: Belanja harian */}
         <Card
           className={`p-5 space-y-4 ${
             activeMobileTab !== 'daily' ? 'hidden lg:block' : 'block'
@@ -190,14 +102,14 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
           <div className="flex items-center justify-between border-b-2 border-border pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border-2 border-border shadow-brutal-xs flex items-center justify-center">
-                <Icon name="shopping-bag" className="w-4 h-4" />
+                <Art name="shopping-bags" size={25} />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-foreground">
-                  Tracker Pengeluaran Sehari-Hari
+                  Belanja harian
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Catatan kebutuhan rutin, bensin, galon, ojol (Qty x Harga)
+                  Jumlah × harga satuan
                 </p>
               </div>
             </div>
@@ -222,7 +134,7 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
               dailyExpenses.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-3 rounded-lg border-2 border-border/50 hover:border-border shadow-brutal-xs bg-card transition-all gap-2"
+                  className="tracker-line flex items-center justify-between p-3 rounded-lg border-2 border-border/50 hover:border-border shadow-brutal-xs bg-card transition-all gap-2"
                 >
                   <div className="space-y-0.5 min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -275,7 +187,7 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
           </div>
         </Card>
 
-        {/* TRACKER 2: Tracker Jajan / Nongkrong */}
+        {/* TRACKER 2: Jajan */}
         <Card
           className={`p-5 space-y-4 ${
             activeMobileTab !== 'jajan' ? 'hidden lg:block' : 'block'
@@ -284,11 +196,11 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
           <div className="flex items-center justify-between border-b-2 border-border pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border-2 border-border shadow-brutal-xs flex items-center justify-center shrink-0">
-                <Icon name="coffee" className="w-4 h-4" />
+                <Art name="hot-beverage" size={25} />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-foreground">
-                  Tracker Jajan / Nongkrong
+                  Jajan
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
                   Catatan ngopi, makan enak, nonton & hiburan
@@ -299,7 +211,7 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
             <Button
               size="sm"
               onClick={onOpenAddJajan}
-              className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-lg gap-1 shrink-0 shadow-brutal-xs"
+              className="bg-secondary hover:bg-accent text-foreground text-xs font-bold rounded-lg gap-1 shrink-0 shadow-brutal-xs"
             >
               <Icon name="plus" className="w-3.5 h-3.5" />
               <span>Tambah</span>
@@ -316,7 +228,7 @@ export const DailyTrackersView: React.FC<DailyTrackersViewProps> = ({
               jajanItems.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-3 rounded-lg border-2 border-border/50 hover:border-border shadow-brutal-xs bg-card transition-all gap-2"
+                  className="tracker-line flex items-center justify-between p-3 rounded-lg border-2 border-border/50 hover:border-border shadow-brutal-xs bg-card transition-all gap-2"
                 >
                   <div className="space-y-0.5 min-w-0 flex-1">
                     <span className="text-xs font-bold text-foreground block truncate">

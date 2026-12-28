@@ -39,7 +39,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
     }
     if (mode === 'register') {
       if (!name.trim()) {
-        setErrorMsg('Silakan masukkan nama atau panggilan Anda.');
+        setErrorMsg('Masukkan nama panggilan.');
         return false;
       }
       if (password !== confirmPassword) {
@@ -66,17 +66,19 @@ export const AuthView: React.FC<AuthViewProps> = () => {
       }
     } catch (err: any) {
       console.error(err);
-      let message = 'Terjadi kesalahan saat masuk. Periksa kembali email dan kata sandi.';
+      let message = mode === 'login' ? 'Gagal masuk. Coba lagi.' : 'Akun belum berhasil dibuat. Coba lagi.';
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        message = 'Email atau kata sandi yang Anda masukkan salah.';
+        message = 'Email atau kata sandi salah.';
       } else if (err.code === 'auth/email-already-in-use') {
         message = 'Email ini sudah terdaftar. Silakan gunakan tab Masuk.';
       } else if (err.code === 'auth/weak-password') {
-        message = 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter kombinasi.';
+        message = 'Kata sandi terlalu lemah. Gunakan setidaknya 6 karakter.';
       } else if (err.code === 'auth/invalid-email') {
         message = 'Format email tidak valid.';
-      } else if (err.message) {
-        message = err.message;
+      } else if (err.code === 'auth/network-request-failed') {
+        message = 'Periksa koneksi internet, lalu coba lagi.';
+      } else if (err.code === 'auth/too-many-requests') {
+        message = 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
       }
       setErrorMsg(message);
     } finally {
@@ -93,18 +95,14 @@ export const AuthView: React.FC<AuthViewProps> = () => {
       console.error('Google Sign-In Error:', err);
       let message = 'Gagal masuk dengan Google.';
 
-      if (err.code === 'auth/operation-not-allowed') {
-        message = 'Provider Google belum diaktifkan di Firebase Console! Buka Firebase Console > Authentication > Sign-in method > klik Google > aktifkan (Enable) & simpan email support.';
-      } else if (err.code === 'auth/unauthorized-domain') {
-        message = `Domain '${window.location.hostname}' belum terdaftar di Authorized Domains Firebase! Buka Firebase Console > Authentication > Settings > Authorized domains > Tambahkan '${window.location.hostname}'.`;
+      if (err.code === 'auth/operation-not-allowed' || err.code === 'auth/unauthorized-domain') {
+        message = 'Masuk dengan Google belum tersedia di sini. Gunakan email dan kata sandi.';
       } else if (err.code === 'auth/popup-blocked') {
-        message = 'Pop-up login Google diblokir browser. Mohon izinkan jendela pop-up di browser Anda.';
+        message = 'Izinkan pop-up untuk Finity di browser, lalu coba lagi.';
       } else if (err.code === 'auth/popup-closed-by-user') {
-        message = 'Proses login Google dibatalkan karena jendela ditutup.';
+        message = 'Jendela Google ditutup sebelum proses masuk selesai.';
       } else if (err.code === 'auth/network-request-failed') {
-        message = 'Koneksi jaringan gagal saat menghubungi Google Auth. Periksa koneksi internet Anda.';
-      } else if (err.message) {
-        message = `${err.message} (${err.code || 'Google Auth Error'})`;
+        message = 'Periksa koneksi internet, lalu coba lagi.';
       }
 
       setErrorMsg(message);
@@ -116,41 +114,31 @@ export const AuthView: React.FC<AuthViewProps> = () => {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotEmail.trim() || !forgotEmail.includes('@')) {
-      setErrorMsg('Masukkan email yang valid untuk reset kata sandi.');
+      setErrorMsg('Masukkan alamat email yang valid.');
       return;
     }
     setForgotLoading(true);
     setErrorMsg('');
     try {
       await resetPassword(forgotEmail.trim());
-      setSuccessMsg(`Tautan reset kata sandi telah dikirim ke ${forgotEmail}`);
+      setSuccessMsg(`Periksa email di ${forgotEmail.trim()} untuk mengatur ulang kata sandi.`);
       setIsForgotModalOpen(false);
       setForgotEmail('');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal mengirim email reset kata sandi.');
+    } catch {
+      setErrorMsg('Tautan belum terkirim. Periksa alamat email dan coba lagi.');
     } finally {
       setForgotLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#fdfbf7] dark:bg-background text-foreground flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
-      <div className="w-full max-w-md mx-auto space-y-6">
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary text-primary-foreground border-2 border-border shadow-brutal-md mb-1">
-            <Icon name="wallet" className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-heading">
-            Duit Gua
-          </h1>
-          <p className="text-xs sm:text-sm font-medium text-muted-foreground max-w-xs mx-auto">
-            Catat duit cerdas, anti bokek dan keuangan terencana dengan rapi.
-          </p>
+    <div className="auth-page">
+      <div className="auth-panel">
+        <div className="auth-landscape">
+          <div className="flex items-center gap-3 font-bold text-lg"><img className="brand-icon" src="/finity.svg" alt="" />Finity</div>
+          <h1>{mode === 'login' ? 'Selamat datang' : 'Buat akun'}</h1>
         </div>
-
-        {/* Main Card */}
-        <div className="bg-card border-2 border-border rounded-2xl shadow-brutal-md p-5 sm:p-7 space-y-5">
+        <div className="auth-form">
           {/* Tab Switcher: Masuk vs Daftar */}
           <div className="grid grid-cols-2 p-1 bg-muted rounded-xl border-2 border-border gap-1">
             <button
@@ -179,12 +167,12 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                   : 'text-muted-foreground hover:text-foreground border-2 border-transparent'
               }`}
             >
-              Daftar Baru
+              Daftar
             </button>
           </div>
 
           {/* Alert Messages */}
-          {errorMsg && (
+          {errorMsg && !isForgotModalOpen && (
             <div className="p-3 rounded-xl bg-destructive/10 border-2 border-destructive text-destructive text-xs font-bold flex items-start gap-2 shadow-brutal-xs">
               <Icon name="info" className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="flex-1 leading-snug">{errorMsg}</span>
@@ -192,7 +180,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
           )}
 
           {successMsg && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border-2 border-emerald-600 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-start gap-2 shadow-brutal-xs">
+            <div className="p-3 rounded-xl bg-indigo-500/10 border-2 border-indigo-600 text-indigo-800 dark:text-indigo-300 text-xs font-bold flex items-start gap-2 shadow-brutal-xs">
               <Icon name="check" className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="flex-1 leading-snug">{successMsg}</span>
             </div>
@@ -203,7 +191,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
             {mode === 'register' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-foreground block">
-                  Nama Lengkap / Panggilan
+                  Nama panggilan
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
@@ -214,7 +202,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Rahmat"
+                    placeholder="Nama panggilan"
                     className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm bg-background border-2 border-border rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-primary shadow-brutal-xs transition-all"
                   />
                 </div>
@@ -223,7 +211,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-extrabold text-foreground block">
-                Alamat Email
+                Alamat email
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
@@ -243,18 +231,20 @@ export const AuthView: React.FC<AuthViewProps> = () => {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-extrabold text-foreground">
-                  Kata Sandi
+                  Kata sandi
                 </label>
                 {mode === 'login' && (
                   <button
                     type="button"
                     onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
                       setForgotEmail(email);
                       setIsForgotModalOpen(true);
                     }}
                     className="text-[11px] font-bold text-primary hover:underline"
                   >
-                    Lupa sandi?
+                    Lupa kata sandi?
                   </button>
                 )}
               </div>
@@ -267,7 +257,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
+                  placeholder={mode === 'login' ? 'Masukkan kata sandi' : 'Minimal 6 karakter'}
                   className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-background border-2 border-border rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-primary shadow-brutal-xs transition-all"
                 />
                 <button
@@ -284,7 +274,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
             {mode === 'register' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-foreground block">
-                  Konfirmasi Kata Sandi
+                  Konfirmasi kata sandi
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
@@ -295,7 +285,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi di atas"
+                    placeholder="Ulangi kata sandi"
                     className="w-full pl-10 pr-3.5 py-2.5 text-xs sm:text-sm bg-background border-2 border-border rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-primary shadow-brutal-xs transition-all"
                   />
                 </div>
@@ -312,7 +302,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                   className="w-4 h-4 rounded border-2 border-border text-primary focus:ring-primary"
                 />
                 <label htmlFor="remember-me" className="text-xs font-bold text-muted-foreground select-none cursor-pointer">
-                  Ingat sesi saya
+                  Tetap masuk di perangkat ini
                 </label>
               </div>
             )}
@@ -331,7 +321,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
               ) : (
                 <>
                   <Icon name={mode === 'login' ? 'log-in' : 'sparkles'} className="w-4 h-4" />
-                  <span>{mode === 'login' ? 'Masuk ke Duit Gua' : 'Buat Akun Gratis'}</span>
+                  <span>{mode === 'login' ? 'Masuk ke Finity' : 'Buat akun'}</span>
                 </>
               )}
             </button>
@@ -339,7 +329,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
 
           {/* Divider */}
           <div className="relative flex items-center justify-center">
-            <div className="border-t-2 border-border w-full" />
+            <div className="absolute inset-x-0 border-t border-border" />
             <span className="bg-card px-3 text-[11px] font-extrabold uppercase text-muted-foreground relative tracking-wider">
               atau
             </span>
@@ -363,31 +353,34 @@ export const AuthView: React.FC<AuthViewProps> = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm bg-card border-2 border-border rounded-2xl shadow-brutal-lg p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-base font-heading">Reset Kata Sandi</h3>
+              <h3 className="font-extrabold text-base font-heading">Atur ulang kata sandi</h3>
               <button
                 type="button"
-                onClick={() => setIsForgotModalOpen(false)}
+                onClick={() => { setErrorMsg(''); setIsForgotModalOpen(false); }}
+                aria-label="Tutup"
                 className="w-7 h-7 rounded-lg border-2 border-border flex items-center justify-center hover:bg-accent text-muted-foreground"
               >
                 <Icon name="x" className="w-4 h-4" />
               </button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Masukkan alamat email Anda, kami akan mengirimkan tautan untuk mengatur ulang kata sandi.
+              Masukkan email yang terdaftar di Finity untuk menerima tautan pemulihan.
             </p>
             <form onSubmit={handleResetPassword} className="space-y-3">
               <input
                 type="email"
                 required
+                aria-label="Email pemulihan"
                 value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)}
                 placeholder="nama@email.com"
                 className="w-full px-3 py-2 text-xs bg-background border-2 border-border rounded-xl font-medium focus:outline-none focus:ring-2 focus:ring-primary shadow-brutal-xs"
               />
+              {errorMsg && <p role="alert" className="text-xs text-destructive">{errorMsg}</p>}
               <div className="flex gap-2 justify-end pt-1">
                 <button
                   type="button"
-                  onClick={() => setIsForgotModalOpen(false)}
+                  onClick={() => { setErrorMsg(''); setIsForgotModalOpen(false); }}
                   className="px-3 py-2 text-xs font-bold border-2 border-border rounded-xl hover:bg-accent"
                 >
                   Batal
@@ -397,7 +390,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
                   disabled={forgotLoading}
                   className="px-4 py-2 text-xs font-extrabold bg-primary text-primary-foreground border-2 border-border rounded-xl shadow-brutal-xs hover:bg-primary/90"
                 >
-                  {forgotLoading ? 'Mengirim...' : 'Kirim Tautan'}
+                  {forgotLoading ? 'Mengirim...' : 'Kirim tautan'}
                 </button>
               </div>
             </form>

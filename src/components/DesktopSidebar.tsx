@@ -1,7 +1,8 @@
+import { Art } from './FinanceIcon';
 import React from 'react';
 import { TabType } from '../types';
 import { Icon } from './Icon';
-import { formatRupiah, formatMonthIndo } from '../utils/currency';
+
 import { Button } from './ui/button';
 
 import { AuthUser } from '../context/AuthContext';
@@ -9,8 +10,6 @@ import { AuthUser } from '../context/AuthContext';
 interface DesktopSidebarProps {
   currentTab: TabType;
   onSelectTab: (tab: TabType) => void;
-  totalBalance: number;
-  selectedMonth: string;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSettings: () => void;
@@ -24,8 +23,6 @@ interface DesktopSidebarProps {
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   currentTab,
   onSelectTab,
-  totalBalance,
-  selectedMonth,
   theme,
   onToggleTheme,
   onOpenSettings,
@@ -36,44 +33,20 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onLogout,
 }) => {
   const navItems: { id: TabType; label: string; icon: string; badge?: string }[] = [
-    { id: 'dashboard', label: 'Ringkasan', icon: 'pie-chart' },
-    { id: 'planner', label: 'Rencana Keuangan', icon: 'layers' },
-    { id: 'trackers', label: 'Tracker Harian', icon: 'coffee' },
-    { id: 'transactions', label: 'Riwayat Transaksi', icon: 'file-text' },
-    { id: 'wallets', label: 'Dompet & Akun', icon: 'wallet' },
-    { id: 'budgets', label: 'Batas Anggaran', icon: 'target' },
+    { id: 'dashboard', label: 'Ringkasan', icon: 'bar-chart' },
+    { id: 'planner', label: 'Rencana keuangan', icon: 'clipboard' },
+    { id: 'trackers', label: 'Catatan harian', icon: 'hot-beverage' },
+    { id: 'transactions', label: 'Riwayat transaksi', icon: 'receipt' },
+    { id: 'wallets', label: 'Dompet', icon: 'credit-card' },
+    { id: 'budgets', label: 'Anggaran', icon: 'bullseye' },
   ];
 
   return (
     <aside className="hidden lg:flex w-64 xl:w-72 flex-col border-r-2 border-border bg-card p-5 shrink-0 min-h-screen sticky top-0 h-screen overflow-y-auto justify-between shadow-none">
       {/* Top Branding & Balance Widget */}
       <div className="space-y-6">
-        {/* App Logo */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center border-2 border-border shadow-brutal-sm">
-            <Icon name="wallet" className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-foreground tracking-tight font-heading">
-              Duit Gua
-            </h1>
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Manajemen Finansial
-            </p>
-          </div>
-        </div>
-
-        {/* Total Net Worth Card */}
-        <div className="p-3.5 rounded-xl bg-card border-2 border-border shadow-brutal-sm space-y-1">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold">Total Saldo Aktif</span>
-            <span className="text-[10px] font-bold text-foreground border border-border bg-emerald-500/20 px-2 py-0.5 rounded-md">
-              {formatMonthIndo(selectedMonth)}
-            </span>
-          </div>
-          <p className="text-lg font-extrabold text-foreground tabular-nums font-heading">
-            {formatRupiah(totalBalance)}
-          </p>
+        <div className="flex items-center gap-3 text-xl font-extrabold tracking-tight">
+          <img className="brand-icon" src="/finity.svg" alt="" />Finity
         </div>
 
         {/* Primary Action Button */}
@@ -83,7 +56,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             className="w-full font-bold text-xs rounded-lg gap-2 h-10"
           >
             <Icon name="plus" className="w-4 h-4" />
-            <span>Catat Transaksi (+)</span>
+            <span>Catat transaksi</span>
           </Button>
 
           <div className="grid grid-cols-2 gap-1.5 pt-1">
@@ -91,15 +64,15 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               onClick={onOpenAddDailyExpense}
               className="py-1.5 px-2 rounded-lg border-2 border-border text-[11px] font-bold bg-card hover:bg-accent text-foreground shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all text-center flex items-center justify-center gap-1"
             >
-              <Icon name="shopping-bag" className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>+ Sehari-Hari</span>
+              <Art name="shopping-bags" size={20} />
+              <span>Harian</span>
             </button>
             <button
               onClick={onOpenAddJajan}
               className="py-1.5 px-2 rounded-lg border-2 border-border text-[11px] font-bold bg-card hover:bg-accent text-foreground shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all text-center flex items-center justify-center gap-1"
             >
-              <Icon name="coffee" className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-              <span>+ Jajan</span>
+              <Art name="hot-beverage" size={20} />
+              <span>Jajan</span>
             </button>
           </div>
         </div>
@@ -117,13 +90,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 onClick={() => onSelectTab(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-bold transition-all ${
                   isActive
-                    ? 'bg-primary text-primary-foreground border-2 border-border shadow-brutal-sm'
+                    ? 'bg-primary/10 text-primary border border-transparent'
                     : 'text-muted-foreground hover:text-foreground hover:bg-accent border-2 border-transparent hover:border-border/60'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon name={item.icon} className="w-4 h-4" />
+                  <Art name={item.icon} size={23} />
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
@@ -145,11 +118,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="w-4 h-4 text-primary" />
-            <span>Mode {theme === 'dark' ? 'Terang' : 'Gelap'}</span>
+            <span>Gunakan mode {theme === 'dark' ? 'terang' : 'gelap'}</span>
           </div>
-          <span className="text-[10px] font-bold border border-border bg-card px-1.5 py-0.5 rounded">
-            {theme === 'dark' ? 'Dark' : 'Light'}
-          </span>
         </button>
 
         <button
@@ -157,13 +127,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border-2 border-transparent hover:border-border hover:bg-accent text-xs font-bold text-muted-foreground hover:text-foreground transition-all"
         >
           <Icon name="settings" className="w-4 h-4" />
-          <span>Pengaturan & Backup Data</span>
+          <span>Pengaturan</span>
         </button>
 
         {user && (
           <div className="pt-2 border-t-2 border-border/60 flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-border flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-border flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
                 {user.photoURL ? (
                   <img src={user.photoURL} alt="Avatar" className="w-full h-full rounded-lg object-cover" />
                 ) : (

@@ -1,6 +1,6 @@
+import { Art, WalletLabel } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
 import { FinancialPlanItem, IncomeCategoryType, PlanGroupType, PlanPriority, Wallet } from '../types';
-import { Icon } from './Icon';
 import { formatRupiah, parseNumberInput } from '../utils/currency';
 import {
   Dialog,
@@ -104,10 +104,10 @@ export const PlanItemModal: React.FC<PlanItemModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-              <Icon name="layers" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="clipboard" size={24} />
             </div>
             <DialogTitle>
-              {editItem ? 'Ubah Rencana Keuangan' : 'Tambah Rencana Baru'}
+              {editItem ? 'Ubah rencana' : 'Tambah rencana'}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -160,14 +160,14 @@ export const PlanItemModal: React.FC<PlanItemModalProps> = ({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={
                 group === 'income'
-                  ? 'Contoh: Gaji Pokok, Bonus Kinerja, Side Job'
+                  ? 'Contoh: Gaji pokok'
                   : group === 'saving'
-                  ? 'Contoh: Dana Darurat, RDPU, Emas Antam'
+                  ? 'Contoh: Dana darurat'
                   : group === 'fixed_cost'
-                  ? 'Contoh: Rumah / Ortu, Wifi, BBM Bensin'
+                  ? 'Contoh: Tagihan internet'
                   : group === 'subscription_debt'
-                  ? 'Contoh: Shopee PayLater, Paket Data, AI'
-                  : 'Contoh: Belanja Bulanan, Keperluan Anak'
+                  ? 'Contoh: Paket data'
+                  : 'Contoh: Belanja bulanan'
               }
               autoFocus
             />
@@ -220,7 +220,7 @@ export const PlanItemModal: React.FC<PlanItemModalProps> = ({
                         : 'bg-card text-foreground border-border/40 hover:border-border hover:bg-accent'
                     }`}
                   >
-                    {p}
+                    {p === 'High' ? 'Tinggi' : p === 'Medium' ? 'Sedang' : 'Rendah'}
                   </button>
                 ))}
               </div>
@@ -289,7 +289,7 @@ export const PlanItemModal: React.FC<PlanItemModalProps> = ({
                 <SelectContent>
                   {wallets.map((w) => (
                     <SelectItem key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
+                      <WalletLabel wallet={w} />
                     </SelectItem>
                   ))}
                 </SelectContent>

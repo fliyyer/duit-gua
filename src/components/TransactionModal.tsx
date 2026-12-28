@@ -1,333 +1,160 @@
-import React, { useState, useEffect } from 'react';
-import { Category, Transaction, Wallet } from '../types';
-import { Icon } from './Icon';
+import { effectOnWallet } from '../utils/transactionBalance';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
+import type { Category, Transaction, Wallet } from '../types';
 import { formatRupiah, getTodayString, parseNumberInput } from '../utils/currency';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { DatePicker } from './ui/date-picker';
+import { CategoryIcon, WalletLabel } from './FinanceIcon';
 
+type Direction = 'expense' | 'income';
 interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (tx: Omit<Transaction, 'id' | 'createdAt'>, existingId?: string) => void;
+  onSave: (tx: Omit<Transaction, 'id' | 'createdAt'>, existingId?: string) => Promise<boolean>;
   categories: Category[];
   wallets: Wallet[];
+  initialType: Direction;
   editTransaction?: Transaction | null;
 }
 
-export const TransactionModal: React.FC<TransactionModalProps> = ({
-  isOpen,
-  onClose,
-  onSave,
-  categories,
-  wallets,
-  editTransaction,
-}) => {
-  const [type, setType] = useState<'expense' | 'income'>('expense');
-  const [rawAmount, setRawAmount] = useState<string>('');
-  const [categoryId, setCategoryId] = useState<string>('');
-  const [walletId, setWalletId] = useState<string>('');
-  const [date, setDate] = useState<string>(getTodayString());
-  const [note, setNote] = useState<string>('');
-  const [error, setError] = useState<string>('');
+const labels: Record<string, string> = {
+  'cat-food': 'Makan', 'cat-transport': 'Transport', 'cat-shopping': 'Belanja',
+  'cat-bills': 'Tagihan', 'cat-fun': 'Hiburan', 'cat-health': 'Kesehatan',
+  'cat-other-exp': 'Lainnya', 'cat-salary': 'Gaji', 'cat-freelance': 'Freelance',
+  'cat-investment': 'Investasi', 'cat-other-inc': 'Lainnya',
+};
+
+export function TransactionModal({ isOpen, onClose, onSave, categories, wallets, initialType, editTransaction }: TransactionModalProps) {
+  const [type, setType] = useState<Direction>(initialType);
+  const [amount, setAmount] = useState(0);
+  const [choices, setChoices] = useState({ income: '', expense: '' });
+  const [walletId, setWalletId] = useState('');
+  const [date, setDate] = useState(getTodayString);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const income = type === 'income';
+  const categoryId = choices[type];
+  const wallet = wallets.find(w => w.id === walletId);
+  const presets = income ? [100000, 500000, 1000000, 5000000] : [10000, 25000, 50000, 100000];
 
   useEffect(() => {
     if (!isOpen) return;
-
-    if (editTransaction) {
-      setType(editTransaction.type === 'income' ? 'income' : 'expense');
-      setRawAmount(editTransaction.amount.toString());
-      setCategoryId(editTransaction.categoryId || '');
-      setWalletId(editTransaction.walletId);
-      setDate(editTransaction.date);
-      setNote(editTransaction.note || '');
-    } else {
-      setType('expense');
-      setRawAmount('');
-      const defaultCat = categories.find((c) => c.type === 'expense');
-      setCategoryId(defaultCat ? defaultCat.id : '');
-      setWalletId(wallets[0]?.id || '');
-      setDate(getTodayString());
-      setNote('');
-    }
+    const direction = editTransaction?.type === 'income' ? 'income' : editTransaction ? 'expense' : initialType;
+    setType(direction);
+    setAmount(editTransaction?.amount ?? 0);
+    const selected = { income: '', expense: '' };
+    if (editTransaction?.categoryId) selected[direction] = editTransaction.categoryId;
+    setChoices(selected);
+    setWalletId(editTransaction?.walletId ?? wallets[0]?.id ?? '');
+    setDate(editTransaction?.date ?? getTodayString());
+    setNote(editTransaction?.note ?? '');
     setError('');
-  }, [isOpen, editTransaction, categories, wallets]);
+    setSaveFailed(false);
+    setPending(false);
+  }, [isOpen, editTransaction, initialType, wallets]);
 
-  const handleTypeChange = (newType: 'expense' | 'income') => {
-    setType(newType);
-    const firstMatchingCat = categories.find((c) => c.type === newType);
-    setCategoryId(firstMatchingCat ? firstMatchingCat.id : '');
-  };
+  const originalEffect = effectOnWallet(walletId, editTransaction ?? undefined);
+  const projected = (wallet?.balance ?? 0) - originalEffect + (income ? amount : -amount);
 
-  const handleQuickAdd = (addValue: number) => {
-    const current = parseNumberInput(rawAmount);
-    setRawAmount((current + addValue).toString());
-    setError('');
-  };
-
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const num = parseNumberInput(e.target.value);
-    setRawAmount(num === 0 ? '' : num.toString());
-    setError('');
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amount = parseNumberInput(rawAmount);
-
-    if (amount <= 0) {
-      setError('Nominal harus lebih dari Rp 0');
+  function changeAmount(next: number) {
+    if (!Number.isSafeInteger(next) || next > 999_999_999_999_999) {
+      setError('Gunakan maksimal 15 digit.');
       return;
     }
+    setAmount(next);
+    setError('');
+  }
 
-    if (!walletId) {
-      setError('Silakan pilih dompet / rekening pembayaran');
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    if (error || !amount) {
+      if (!amount) setError('Masukkan nominal lebih dari Rp 0.');
+      input.current?.focus();
       return;
     }
-
-    if (!categoryId) {
-      setError('Silakan pilih salah satu kategori');
-      return;
-    }
-
-    onSave(
-      {
-        type,
-        amount,
-        categoryId,
-        walletId,
-        date,
-        note: note.trim(),
-      },
-      editTransaction?.id
-    );
-
-    onClose();
-  };
-
-  const filteredCategories = categories.filter((c) => c.type === type);
-  const numericAmount = parseNumberInput(rawAmount);
-  const selectedWallet = wallets.find((w) => w.id === walletId);
+    if (!wallet || !categoryId) return;
+    setSaveFailed(false);
+    setPending(true);
+    const saved = await onSave({ type, amount, categoryId, walletId, date, note: note.trim() }, editTransaction?.id);
+    setPending(false);
+    if (saved) onClose();
+    else setSaveFailed(true);
+  }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="p-4 sm:p-5 sm:max-w-md">
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">
-            {editTransaction ? 'Ubah Catatan Transaksi' : 'Catat Transaksi Baru'}
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 pt-0.5">
-          {/* Type Toggle: Pengeluaran vs Pemasukan */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-muted/60 rounded-xl border-2 border-border shadow-brutal-xs">
-            <button
-              type="button"
-              onClick={() => handleTypeChange('expense')}
-              className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all border-2 ${
-                type === 'expense'
-                  ? 'bg-rose-600 text-white border-border shadow-brutal-xs'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Icon name="trending-down" className="w-3.5 h-3.5" />
-              <span>Pengeluaran</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTypeChange('income')}
-              className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all border-2 ${
-                type === 'income'
-                  ? 'bg-emerald-600 text-white border-border shadow-brutal-xs'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Icon name="trending-up" className="w-3.5 h-3.5" />
-              <span>Pemasukan</span>
-            </button>
+    <Dialog open={isOpen} onOpenChange={open => !open && !pending && onClose()}>
+      <DialogContent className="entry-sheet" onOpenAutoFocus={event => {
+        event.preventDefault();
+        if (!window.matchMedia('(pointer: coarse)').matches) input.current?.focus();
+      }}>
+        <DialogTitle className="pr-10">{editTransaction ? 'Ubah transaksi' : 'Catat transaksi'}</DialogTitle>
+        <form className="entry-form" data-direction={type} onSubmit={submit}>
+          <div className="direction" role="group" aria-label="Jenis transaksi">
+            <button type="button" aria-pressed={!income} onClick={() => setType('expense')}><ArrowUpRight size={18}/>Pengeluaran</button>
+            <button type="button" aria-pressed={income} onClick={() => setType('income')}><ArrowDownLeft size={18}/>Pemasukan</button>
           </div>
-
-          {/* Compact Amount Input Box */}
-          <div className="bg-card p-3 rounded-xl border-2 border-border shadow-brutal-xs flex flex-col items-center gap-1.5">
-            <div className="w-full flex items-center justify-center gap-1.5">
-              <span className="text-sm font-extrabold text-muted-foreground">Rp</span>
-              <input
-                id="amount-input"
-                type="text"
-                inputMode="numeric"
-                value={numericAmount > 0 ? formatRupiah(numericAmount, false) : ''}
-                onChange={handleAmountChange}
-                placeholder="0"
-                autoFocus
-                className={`w-full max-w-[240px] text-center text-2xl sm:text-3xl font-extrabold bg-transparent border-none outline-none tabular-nums font-heading placeholder:text-muted-foreground/40 ${
-                  type === 'expense' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              />
-            </div>
-
-            {/* Quick addition chips */}
-            <div className="flex flex-wrap justify-center gap-1.5 pt-1.5 border-t-2 border-border w-full">
-              {[10000, 25000, 50000, 100000, 500000].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => handleQuickAdd(val)}
-                  className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-card border-2 border-border hover:bg-accent text-foreground shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-                >
-                  +{val >= 1000 ? `${val / 1000}k` : val}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {error && (
-            <div className="p-2.5 rounded-lg bg-destructive/10 border-2 border-destructive text-xs font-bold text-destructive flex items-center gap-2">
-              <Icon name="x" className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Kategori Selector as Compact Chips */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-foreground">
-                Kategori
-              </label>
-              {categoryId && (
-                <span className="text-[11px] font-bold text-muted-foreground truncate max-w-[160px]">
-                  {filteredCategories.find((c) => c.id === categoryId)?.name}
-                </span>
-              )}
+            <div className="entry-amount">
+              <label htmlFor="amount-input">Rp</label>
+              <input ref={input} id="amount-input" type="text" inputMode="numeric" placeholder="0"
+                aria-label="Nominal transaksi" aria-invalid={!!error} autoComplete="off"
+                value={amount ? formatRupiah(amount, false) : ''}
+                onChange={e => changeAmount(parseNumberInput(e.target.value))} />
+              {amount > 0 && <button type="button" aria-label="Hapus nominal" onClick={() => { changeAmount(0); input.current?.focus(); }}><X size={17} /></button>}
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-0.5">
-              {filteredCategories.map((cat) => {
-                const isSelected = categoryId === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategoryId(cat.id)}
-                    className={`px-2.5 py-1 rounded-lg border-2 flex items-center gap-1.5 text-xs font-bold transition-all active:translate-x-[1px] active:translate-y-[1px] ${
-                      isSelected
-                        ? 'bg-foreground text-background border-border shadow-brutal-xs'
-                        : 'bg-card border-border/60 text-foreground hover:bg-accent hover:border-border'
-                    }`}
-                  >
-                    <div
-                      className="w-4 h-4 rounded flex items-center justify-center shrink-0"
-                      style={{
-                        color: isSelected ? 'inherit' : cat.color,
-                      }}
-                    >
-                      <Icon name={cat.icon} className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-[11px] whitespace-nowrap">{cat.name}</span>
-                  </button>
-                );
-              })}
+            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+            <div className="amount-presets">
+              {presets.map(value => <button type="button" key={value} aria-label={'Tambah ' + formatRupiah(value)}
+                onClick={() => changeAmount(amount + value)}>
+                +{value >= 1_000_000 ? value / 1_000_000 + ' jt' : value / 1000 + ' rb'}
+              </button>)}
             </div>
           </div>
-
-          {/* Dompet & Tanggal (Side-by-Side 2 Columns) */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {/* Dompet Selector */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="wallet-select" className="text-xs font-bold text-foreground">
-                  Dompet
-                </label>
-                {selectedWallet && (
-                  <span className="text-[10px] text-muted-foreground tabular-nums truncate">
-                    {formatRupiah(selectedWallet.balance)}
-                  </span>
-                )}
-              </div>
-              <Select value={walletId} onValueChange={setWalletId}>
-                <SelectTrigger id="wallet-select" className="h-9 text-xs px-2.5">
-                  <SelectValue placeholder="Pilih dompet" />
-                </SelectTrigger>
-                <SelectContent>
-                  {wallets.map((w) => (
-                    <SelectItem key={w.id} value={w.id} className="text-xs">
-                      {w.name} ({formatRupiah(w.balance)})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Tanggal Transaksi */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="tx-date" className="text-xs font-bold text-foreground">
-                  Tanggal
-                </label>
-                {date !== getTodayString() && (
-                  <button
-                    type="button"
-                    onClick={() => setDate(getTodayString())}
-                    className="text-[10px] text-primary hover:underline font-semibold"
-                  >
-                    Hari Ini
-                  </button>
-                )}
-              </div>
-              <DatePicker
-                id="tx-date"
-                value={date}
-                onChange={setDate}
-                className="h-9 text-xs px-2.5"
-              />
-            </div>
-          </div>
-
-          {/* Catatan Tambahan */}
           <div>
-            <label htmlFor="tx-note" className="block text-xs font-bold text-foreground mb-1">
-              Catatan (Opsional)
-            </label>
-            <Input
-              id="tx-note"
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Makan siang, Bensin, Gaji"
-              className="h-9 text-xs"
-            />
+            <label htmlFor="wallet-select">{income ? 'Masuk ke' : 'Bayar dari'}</label>
+            <Select value={wallet?.id ?? ''} onValueChange={setWalletId}>
+              <SelectTrigger id="wallet-select"><SelectValue placeholder="Pilih dompet" /></SelectTrigger>
+              <SelectContent>
+                {wallets.map(w => <SelectItem key={w.id} value={w.id} textValue={w.name}><WalletLabel wallet={w} /></SelectItem>)}
+              </SelectContent>
+            </Select>
+            {wallet && amount > 0 && <p aria-live="polite" className={'balance-preview ' + (projected < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-muted-foreground')}>
+              <span>{projected < 0 ? 'Saldo akan minus' : 'Saldo setelah transaksi'}</span><strong>{formatRupiah(projected)}</strong>
+            </p>}
           </div>
-
-          {/* Action Buttons */}
-          <div className="pt-1 flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="flex-1 h-9 rounded-lg text-xs"
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              className="flex-[2] h-9 rounded-lg bg-primary text-primary-foreground text-xs font-semibold shadow-sm"
-            >
-              {editTransaction ? 'Simpan Perubahan' : 'Catat Transaksi'}
+          <fieldset>
+            <legend>{income ? 'Sumber pemasukan' : 'Kategori pengeluaran'}</legend>
+            <div className="category-options">
+              {categories.filter(c => c.type === type).map(c =>
+                <button type="button" key={c.id} aria-pressed={c.id === categoryId} title={c.name}
+                  onClick={() => setChoices({ ...choices, [type]: c.id })}>
+                  <CategoryIcon id={c.id} size={29} />{labels[c.id] ?? c.name}
+                </button>)}
+            </div>
+          </fieldset>
+          <div className="entry-extra">
+            <div><label htmlFor="tx-date">Tanggal</label><DatePicker id="tx-date" value={date} onChange={setDate} /></div>
+            <div><label htmlFor="tx-note">Catatan <span className="font-normal text-muted-foreground">(opsional)</span></label>
+              <Input id="tx-note" value={note} onChange={e => setNote(e.target.value)} placeholder={income ? 'Contoh: Bonus' : 'Makan siang'} />
+            </div>
+          </div>
+          <div>
+            {saveFailed && <p role="alert" className="text-xs text-destructive mb-2">Belum tersimpan. Periksa koneksi lalu coba lagi.</p>}
+            <Button type="submit" className="w-full" disabled={!!error || pending || !amount || !categoryId || !wallet}>
+              {pending ? 'Menyimpan…' : !amount ? 'Masukkan nominal' : !wallet ? 'Pilih dompet' : !categoryId ? 'Pilih kategori' :
+                editTransaction ? 'Simpan perubahan' : income ? 'Simpan pemasukan' : 'Simpan pengeluaran'}
             </Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
   );
-};
+}

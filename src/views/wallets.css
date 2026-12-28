@@ -1,0 +1,123 @@
+.wallet-layout {
+  display: grid;
+  gap: 1.6rem;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+}
+.wallet-summary {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.25rem;
+  padding: 1.15rem;
+}
+.wallet-summary > p { margin-top: .5rem; }
+.wallet-stack {
+  --overlap: 1.5rem;
+  isolation: isolate;
+  padding-bottom: 1rem;
+}
+.wallet-pass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.4rem;
+  color: white;
+  background: linear-gradient(115deg, #090f23a1, transparent 84%), var(--pass-color);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 -4px 15px #00182717;
+  padding: 0 1.15rem var(--overlap);
+}
+.pass-hero {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 53%;
+  height: calc(100% - var(--overlap));
+  object-fit: cover;
+  object-position: center var(--focus);
+  mask-image: linear-gradient(90deg, transparent 2%, black 45%);
+  pointer-events: none;
+}
+.wallet-pass:last-child .pass-hero { height: 100%; }
+.wallet-pass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#ffffff24 .8px, transparent 1px) 0 0 / 5px 5px;
+  mask-image: linear-gradient(75deg, transparent 3%, black 60%);
+  pointer-events: none;
+}
+.wallet-pass[data-expanded=true] .pass-hero {
+  mask-image: linear-gradient(to bottom, black 53%, transparent 92%), linear-gradient(90deg, transparent 1%, black 45%);
+  mask-composite: intersect;
+}
+.pass-header, .pass-details { position: relative; }
+.pass-header > span.min-w-0 { max-width: calc(65% - 3rem); margin-right: auto; }
+.pass-header > svg { padding: 4px; width: 26px; height: 26px; border-radius: 50%; background: #091326a8; }
+.pass-header, .pass-balance { text-shadow: 0 1px 4px #081020a1; }
+.pass-balance strong { width: fit-content; max-width: 72%; }
+.wallet-pass + .wallet-pass { margin-top: calc(-1 * var(--overlap)); }
+.wallet-pass:last-child { padding-bottom: .35rem; box-shadow: 0 12px 20px -10px #00182745; }
+.pass-header {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  text-align: left;
+  padding: 1rem 0;
+}
+.pass-header > span.min-w-0 { flex: 1; }
+.pass-header .wallet-symbol { background: #ffffffed !important; }
+.pass-header > svg { flex: none; transition: transform .25s; }
+.pass-header[aria-expanded=true] > svg { transform: rotate(180deg); }
+.wallet-pass button:focus-visible { outline-color: white; outline-offset: -2px; border-radius: 10px; }
+.pass-name { display: block; font-size: .96rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.pass-header[aria-expanded=false] .pass-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pass-type { display: block; color: #ffffffe0; font-size: .74rem; }
+.pass-mini { display: block; font-weight: 600; font-size: .81rem; }
+.pass-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.pass-details > div { overflow: hidden; min-height: 0; }
+.wallet-pass[data-expanded=true] .pass-details { grid-template-rows: 1fr; }
+.pass-details[aria-hidden=true] { visibility: hidden; }
+.pass-balance { padding: 1.1rem 0 1.4rem; font-size: .8rem; }
+.pass-balance strong { display: block; margin-top: .2rem; font-size: clamp(1.45rem,6.4vw,1.95rem); letter-spacing: -.035em; }
+.pass-actions { display: flex; align-items: center; gap: .25rem; padding: .3rem 0; border-top: 1px solid #ffffff38; font-size: .78rem; }
+.pass-actions > span { margin-right: auto; }
+.pass-actions button { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .5rem; font-weight: 650; min-height: 44px; border-radius: .7rem; }
+.pass-actions button:hover { background: #ffffff1c; }
+@media (max-width: 374px) {
+  .wallet-pass { padding-inline: .85rem; }
+  .pass-header { gap: .45rem; }
+  .pass-mini, .pass-actions { font-size: .73rem; }
+  .pass-actions button { padding-inline: .35rem; }
+}
+@media (min-width: 768px) {
+  .wallet-layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 2rem; }
+  .wallet-summary { position: sticky; top: 2rem; }
+  .wallet-pass { padding-inline: 1.4rem; }
+}
+
+
+.hero-picker {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  color: #fff;
+  background-image: linear-gradient(90deg, transparent, #07102380);
+}
+.hero-picker img { width: 27%; height: 84px; object-fit: cover; mask-image: linear-gradient(90deg, black 72%, transparent); }
+.hero-picker strong { display: block; font-size: .9rem; }
+.hero-picker button { display: flex; align-items: center; flex: none; gap: .4rem; padding: .6rem; margin: 0 .7rem 0 auto; background: #ffffff1c; border-radius: .7rem; font-size: .8rem; font-weight: 700; }
+.hero-picker button:hover { background: #ffffff30; }
+@media (min-width: 768px) and (max-width: 1100px) {
+  .wallet-summary button { font-size: .78rem; gap: .25rem; }
+}
+
+.compact-stack { padding-bottom: 0; }
+.compact-stack .wallet-pass { padding-inline: 1rem; }
+.compact-stack .pass-header { padding-block: .8rem; gap: .5rem; }
+.compact-stack .pass-name { font-size: .875rem; }
+.compact-stack .pass-balance { padding: .65rem 0 1rem; }
+.compact-stack .pass-balance strong { font-size: 1.4rem; }
+.compact-stack .pass-actions { padding-block: .75rem; }
+.compact-stack .pass-actions strong { font-size: .72rem; }

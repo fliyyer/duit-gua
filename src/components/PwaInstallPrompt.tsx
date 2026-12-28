@@ -52,17 +52,17 @@ export const PwaInstallPrompt: React.FC = () => {
 
   return (
     <>
-      <div className="fixed bottom-20 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 bg-card border-2 border-border rounded-2xl shadow-brutal-lg p-3.5 sm:p-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 bg-card border-2 border-border rounded-2xl shadow-brutal-lg p-3.5 sm:p-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
         <div className="flex items-start gap-3">
           <img
             src="/pwa-192x192.png"
-            alt="Duit Gua Icon"
+            alt=""
             className="w-11 h-11 rounded-xl border-2 border-border shadow-brutal-xs shrink-0 object-cover"
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-extrabold text-xs sm:text-sm text-foreground truncate font-heading">
-                Pasang Duit Gua
+                Pasang Finity
               </h4>
               <button
                 type="button"
@@ -74,7 +74,7 @@ export const PwaInstallPrompt: React.FC = () => {
               </button>
             </div>
             <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2 leading-relaxed">
-              Instal di layar utama HP untuk akses cepat tanpa buka browser, lebih mulus & hemat kuota.
+              Buka Finity langsung dari layar utama perangkat.
             </p>
             <div className="flex items-center gap-2 mt-2.5">
               <button
@@ -83,14 +83,14 @@ export const PwaInstallPrompt: React.FC = () => {
                 className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-extrabold text-xs border-2 border-border shadow-brutal-xs hover:bg-primary/90 active:translate-x-[1px] active:translate-y-[1px] transition-all flex items-center gap-1.5"
               >
                 <Icon name="download" className="w-3.5 h-3.5" />
-                <span>Instal Aplikasi</span>
+                <span>Pasang</span>
               </button>
               <button
                 type="button"
                 onClick={handleDismiss}
                 className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-muted-foreground hover:bg-muted"
               >
-                Nanti Saja
+                Nanti saja
               </button>
             </div>
           </div>
@@ -104,7 +104,7 @@ export const PwaInstallPrompt: React.FC = () => {
             <div className="flex items-center justify-between border-b-2 border-border pb-3">
               <div className="flex items-center gap-2">
                 <img src="/pwa-192x192.png" alt="Logo" className="w-6 h-6 rounded-md border border-border" />
-                <h3 className="font-extrabold text-sm font-heading">Pasang di iPhone / iPad</h3>
+                <h3 className="font-extrabold text-sm font-heading">Pasang di iPhone atau iPad</h3>
               </div>
               <button
                 type="button"
@@ -121,7 +121,7 @@ export const PwaInstallPrompt: React.FC = () => {
                   1
                 </span>
                 <span>
-                  Buka website ini di browser <strong>Safari</strong> iPhone Anda.
+                  Buka Finity di <strong>Safari</strong>.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

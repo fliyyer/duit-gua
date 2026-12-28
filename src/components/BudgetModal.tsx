@@ -1,6 +1,6 @@
+import { Art, CategoryIcon } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
 import { Budget, Category } from '../types';
-import { Icon } from './Icon';
 import { formatRupiah, getCurrentMonthString, parseNumberInput } from '../utils/currency';
 import {
   Dialog,
@@ -86,10 +86,10 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
-              <Icon name="target" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="bullseye" size={24} />
             </div>
             <DialogTitle>
-              {existingBudget ? 'Ubah Batas Anggaran' : 'Atur Batas Anggaran'}
+              {existingBudget ? 'Ubah Batas Anggaran' : 'Atur anggaran'}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -117,7 +117,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
               <SelectContent>
                 {expenseCategories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+                    <span className="flex items-center gap-2"><CategoryIcon id={c.id} size={25} />{c.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -133,6 +133,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
               id="budget-limit"
               type="text"
               inputMode="numeric"
+              aria-label="Batas bulanan"
               value={numericLimit > 0 ? formatRupiah(numericLimit, false) : ''}
               onChange={(e) => {
                 const num = parseNumberInput(e.target.value);

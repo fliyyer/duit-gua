@@ -62,7 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleExport = () => {
     try {
       exportDataAsJSON(state);
-      onShowToast('File cadangan data Duit Gua berhasil diunduh.', 'success');
+      onShowToast('Cadangan Finity berhasil diunduh.', 'success');
     } catch {
       onShowToast('Gagal mengunduh file cadangan.', 'error');
     }
@@ -84,7 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     };
     reader.onerror = () => {
-      onShowToast('Gagal membaca file backup.', 'error');
+      onShowToast('Gagal membaca file cadangan.', 'error');
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -93,9 +93,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleClearAll = () => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Kosongkan Semua Data',
+      title: 'Hapus semua data keuangan?',
       description: 'Hapus seluruh data keuangan akun ini di semua perangkat? Tindakan ini permanen dan tidak dapat dibatalkan.',
-      confirmText: 'Ya, Kosongkan',
+      confirmText: 'Hapus data',
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
@@ -114,7 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
               <Icon name="settings" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
-            <DialogTitle>Pengaturan & Cadangan Data</DialogTitle>
+            <DialogTitle>Pengaturan</DialogTitle>
           </div>
         </DialogHeader>
 
@@ -123,12 +123,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {user && (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-bold text-foreground">
-                Akun Terhubung
+                Akun
               </span>
               <div className="p-3.5 rounded-xl bg-card border-2 border-border shadow-brutal-xs space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-border flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-border flex items-center justify-center text-xs font-extrabold uppercase shrink-0">
                       {user.displayName?.charAt(0) || user.email?.charAt(0) || 'U'}
                     </div>
                     <div className="min-w-0">
@@ -154,30 +154,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </Button>
                 </div>
 
-                <p className="text-xs font-bold text-emerald-600">Terhubung ke Firestore</p>
+                <p className="text-xs font-bold text-primary">Sinkronisasi otomatis aktif</p>
 
               </div>
             </div>
           )}
 
-          {/* Aplikasi Layar Utama (PWA) */}
+          {/* Aplikasi */}
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-foreground">
-              Aplikasi Layar Utama (PWA)
+              Aplikasi
             </span>
             <div className="p-3.5 rounded-xl bg-card border-2 border-border shadow-brutal-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src="/pwa-192x192.png"
-                  alt="Duit Gua"
+                  alt="Finity"
                   className="w-8 h-8 rounded-lg border-2 border-border shrink-0 object-cover"
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-foreground truncate">
-                    {isInstalled ? 'Aplikasi Terpasang' : 'Pasang di Layar HP'}
+                    Finity
                   </p>
                   <p className="text-[11px] text-muted-foreground truncate">
-                    {isInstalled ? 'Berjalan sebagai aplikasi mandiri' : 'Akses cepat tanpa browser'}
+                    {isInstalled ? 'Aplikasi siap digunakan' : 'Buka dari layar utama'}
                   </p>
                 </div>
               </div>
@@ -192,14 +192,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>Pasang</span>
                 </Button>
               ) : (
-                <span className="px-2.5 py-1 text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-2 border-emerald-500/30 rounded-lg shrink-0">
+                <span className="px-2.5 py-1 text-[11px] font-extrabold bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-2 border-indigo-500/30 rounded-lg shrink-0">
                   Terpasang ✓
                 </span>
               )}
             </div>
             {showIosTip && (
               <div className="p-3 bg-muted border-2 border-border rounded-xl text-xs space-y-1.5 text-foreground animate-in fade-in">
-                <p className="font-extrabold text-xs">Cara instal di iPhone (Safari):</p>
+                <p className="font-extrabold text-xs">Cara memasang Finity di Safari</p>
                 <p className="text-[11px] text-muted-foreground">1. Ketuk tombol <strong>Bagikan / Share</strong> (ikon kotak dengan panah atas di bilah bawah Safari).</p>
                 <p className="text-[11px] text-muted-foreground">2. Pilih <strong>Tambahkan ke Layar Utama</strong> (<em>Add to Home Screen</em>).</p>
               </div>
@@ -209,17 +209,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Tampilan Tema */}
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-foreground">
-              Tampilan Aplikasi
+              Tampilan
             </span>
             <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/40 border-2 border-border shadow-brutal-xs">
               <div className="flex items-center gap-2.5">
                 <Icon name={state.theme === 'dark' ? 'moon' : 'sun'} className="w-5 h-5 text-primary" />
                 <div>
                   <p className="text-xs font-bold text-foreground">
-                    Mode {state.theme === 'dark' ? 'Gelap' : 'Terang'}
+                    Mode {state.theme === 'dark' ? 'gelap' : 'terang'}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Beralih antara nuansa terang dan gelap
+                    {state.theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
                   </p>
                 </div>
               </div>
@@ -229,7 +229,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={onToggleTheme}
                 className="text-xs font-bold shadow-brutal-xs"
               >
-                Ganti Tema
+                Ganti tema
               </Button>
             </div>
           </div>
@@ -237,10 +237,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Backup & Restore */}
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-foreground">
-              Cadangan & Pulihkan
+              Cadangan dan pemulihan
             </span>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Data tersinkron otomatis di semua perangkat. Memulihkan file akan mengganti data akun ini di semua perangkat.
+              Memulihkan cadangan akan mengganti data keuangan akun ini di semua perangkat.
             </p>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -252,10 +252,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Icon name="download" className="w-4 h-4" />
                 </div>
                 <span className="text-xs font-bold text-foreground">
-                  Unduh Backup JSON
+                  Unduh cadangan
                 </span>
                 <span className="text-[10px] text-muted-foreground">
-                  Simpan file ke HP / Laptop
+                  Simpan sebagai file JSON
                 </span>
               </button>
 
@@ -267,10 +267,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <Icon name="upload" className="w-4 h-4" />
                 </div>
                 <span className="text-xs font-bold text-foreground">
-                  Pulihkan File JSON
+                  Pulihkan data
                 </span>
                 <span className="text-[10px] text-muted-foreground">
-                  Muat dari file cadangan
+                  Pilih file JSON
                 </span>
               </button>
 
@@ -287,7 +287,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Reset & Manajemen Data */}
           <div className="flex flex-col gap-2 pt-2 border-t-2 border-border">
             <span className="text-xs font-bold text-foreground">
-              Pengelolaan Data
+              Pengelolaan data
             </span>
             <div className="flex flex-col gap-2">
               <Button
@@ -297,15 +297,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="w-full gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 border-2 border-destructive/30 shadow-brutal-xs font-bold"
               >
                 <Icon name="trash" className="w-4 h-4" />
-                <span>Kosongkan Semua Data Keuangan</span>
+                <span>Hapus data keuangan</span>
               </Button>
             </div>
           </div>
 
           {/* Info App */}
           <div className="pt-1 text-center text-[11px] text-muted-foreground">
-            <p className="font-semibold text-foreground">Duit Gua • v1.2.2</p>
-            <p>Aplikasi Pengelola Keuangan Pribadi Mobile First</p>
+            <p className="font-semibold text-foreground">Finity • v2.0.0</p>
+            <p>Catatan keuangan pribadi</p>
           </div>
         </div>
       </DialogContent>

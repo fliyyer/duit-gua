@@ -1,11 +1,9 @@
+import { Art, WalletIcon } from '../components/FinanceIcon';
 import React from 'react';
 import { AppState, FinancialPlanItem, PlanGroupType } from '../types';
 import { Icon } from '../components/Icon';
 import {
   formatRupiah,
-  formatMonthIndo,
-  getNextMonth,
-  getPrevMonth,
 } from '../utils/currency';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -15,7 +13,6 @@ import { InfoReminder } from '../components/InfoReminder';
 
 interface PlannerViewProps {
   state: AppState;
-  onSelectMonth: (month: string) => void;
   onOpenAddPlan: (defaultGroup?: PlanGroupType) => void;
   onEditPlan: (item: FinancialPlanItem) => void;
   onDeletePlan: (id: string) => void;
@@ -24,7 +21,6 @@ interface PlannerViewProps {
 
 export const PlannerView: React.FC<PlannerViewProps> = ({
   state,
-  onSelectMonth,
   onOpenAddPlan,
   onEditPlan,
   onDeletePlan,
@@ -91,72 +87,13 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-12">
-      {/* Month Navigation & Action Bar (Sleek 1-Row Responsive) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-3 sm:p-3.5 rounded-xl bg-card border-2 border-border shadow-brutal">
-        <div className="flex items-center justify-between sm:justify-start gap-2">
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => onSelectMonth(getPrevMonth(currentMonth))}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg"
-              title="Bulan Sebelumnya"
-              aria-label="Bulan Sebelumnya"
-            >
-              <Icon name="chevron-left" className="w-4 h-4" />
-            </Button>
-
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-card border-2 border-border shadow-brutal-xs">
-              <Icon name="calendar" className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-foreground">
-                {formatMonthIndo(currentMonth)}
-              </span>
-            </div>
-
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => onSelectMonth(getNextMonth(currentMonth))}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg"
-              title="Bulan Berikutnya"
-              aria-label="Bulan Berikutnya"
-            >
-              <Icon name="chevron-right" className="w-4 h-4" />
-            </Button>
-          </div>
-
-          {/* Mobile-only compact shortcut to trackers */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onNavigateToTrackers}
-            className="sm:hidden h-8 text-xs font-bold rounded-lg gap-1 px-2.5"
-            title="Buka Tracker Harian"
-          >
-            <Icon name="coffee" className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Tracker</span>
-          </Button>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={() => onOpenAddPlan()}
-            className="flex-1 sm:flex-none h-8 sm:h-9 text-xs rounded-lg gap-1.5 px-3 sm:px-4"
-          >
-            <Icon name="plus" className="w-3.5 h-3.5 shrink-0" />
-            <span>Tambah Rencana</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            onClick={onNavigateToTrackers}
-            className="hidden sm:inline-flex h-9 text-xs font-bold rounded-lg gap-1.5 px-3 sm:px-4"
-          >
-            <Icon name="coffee" className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Tracker Harian</span>
-          </Button>
-        </div>
+      <div className="flex gap-2">
+        <Button onClick={() => onOpenAddPlan()} className="flex-1 sm:flex-none gap-2">
+          <Icon name="plus" className="size-4" />Tambah rencana
+        </Button>
+        <Button variant="outline" onClick={onNavigateToTrackers} className="gap-2">
+          <Icon name="coffee" className="size-4" />Catatan harian
+        </Button>
       </div>
 
       {/* Ringkasan Finansial Rencana (Unified Financial Health Hero Card) */}
@@ -225,7 +162,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           </div>
 
           {/* Clean minimal legend */}
-          <div className="flex items-center gap-3 pt-0.5 text-[10px] sm:text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[10px] sm:text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
               Tabungan {savingPercent}%
@@ -242,7 +179,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         </div>
 
         {/* 3 Metric Columns: Pendapatan, Tabungan, Pengeluaran */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-2 border-t-2 border-border">
+        <div className="plan-totals grid sm:grid-cols-3 gap-2 sm:gap-4 pt-2 border-t-2 border-border">
           {/* Pendapatan */}
           <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 border-2 border-border shadow-brutal-xs min-w-0">
             <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 mb-0.5">
@@ -289,10 +226,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         {/* Quick Tracker Integration Footer */}
         <div className="pt-2 border-t-2 border-border flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1 text-muted-foreground font-bold text-[11px]">
-            <span>Tracker:</span>
+            <span>Catatan harian</span>
             <InfoReminder
-              title="Sinkronisasi Tracker Harian"
-              content="Akumulasi pengeluaran harian dan catatan jajan yang tercatat pada tab Tracker Harian bulan ini."
+              title="Total pengeluaran harian"
+              content="Total belanja harian dan jajan yang dicatat bulan ini."
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -300,7 +237,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               type="button"
               onClick={onNavigateToTrackers}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-border bg-card text-foreground hover:bg-accent text-[11px] font-bold shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-              title="Buka Tracker Pengeluaran Sehari-Hari"
+              title="Buka catatan belanja harian"
             >
               <Icon name="shopping-bag" className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               <span>Sehari-Hari: {formatRupiah(totalDailyExpenseActual)}</span>
@@ -309,7 +246,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               type="button"
               onClick={onNavigateToTrackers}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-border bg-card text-foreground hover:bg-accent text-[11px] font-bold shadow-brutal-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-              title="Buka Tracker Jajan & Nongkrong"
+              title="Buka catatan jajan"
             >
               <Icon name="coffee" className="w-3 h-3 text-purple-600 dark:text-purple-400" />
               <span>Jajan: {formatRupiah(totalJajanActual)}</span>
@@ -322,10 +259,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pilar 1: Pendapatan / Income */}
         <Card className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <Icon name="dollar-sign" className="w-4 h-4" />
+                <Art name="money-bag" size={25} />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-foreground">Sumber Pendapatan</h3>
@@ -354,7 +291,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
+                    className="tracker-line flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <Badge variant="outline" className="text-[10px] font-semibold py-0.5 px-2 shrink-0">
@@ -364,7 +301,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <span className="text-xs font-semibold text-foreground truncate block">{item.title}</span>
                         {linkedWallet && (
                           <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Icon name="wallet" className="w-2.5 h-2.5" />
+                            <WalletIcon wallet={linkedWallet} size={18} />
                             {linkedWallet.name}
                           </span>
                         )}
@@ -377,7 +314,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <button
                         onClick={() => onEditPlan(item)}
                         className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent shrink-0"
-                        title="Edit"
+                        title="Ubah"
                       >
                         <Icon name="edit" className="w-3.5 h-3.5" />
                       </button>
@@ -416,10 +353,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
         {/* Pilar 2: Nabung & Investasi / Saving */}
         <Card className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Icon name="target" className="w-4 h-4" />
+                <Art name="bullseye" size={25} />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-foreground">Nabung & Investasi</h3>
@@ -448,7 +385,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
+                    className="tracker-line flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <Badge
@@ -465,7 +402,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <span className="text-xs font-semibold text-foreground truncate block">{item.title}</span>
                         {linkedWallet && (
                           <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Icon name="wallet" className="w-2.5 h-2.5" />
+                            <WalletIcon wallet={linkedWallet} size={18} />
                             {linkedWallet.name}
                           </span>
                         )}
@@ -484,7 +421,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <button
                         onClick={() => onEditPlan(item)}
                         className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent shrink-0"
-                        title="Edit"
+                        title="Ubah"
                       >
                         <Icon name="edit" className="w-3.5 h-3.5" />
                       </button>
@@ -523,10 +460,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
         {/* Pilar 3: Pengeluaran Tetap / Fixed Cost */}
         <Card className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <Icon name="layers" className="w-4 h-4" />
+                <Art name="clipboard" size={25} />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-foreground">Pengeluaran Tetap</h3>
@@ -555,7 +492,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
+                    className="tracker-line flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <Badge variant="outline" className="text-[10px] font-semibold py-0.5 px-2 shrink-0">
@@ -565,7 +502,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <span className="text-xs font-semibold text-foreground truncate block">{item.title}</span>
                         {linkedWallet && (
                           <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Icon name="wallet" className="w-2.5 h-2.5" />
+                            <WalletIcon wallet={linkedWallet} size={18} />
                             {linkedWallet.name}
                           </span>
                         )}
@@ -584,7 +521,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <button
                         onClick={() => onEditPlan(item)}
                         className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent shrink-0"
-                        title="Edit"
+                        title="Ubah"
                       >
                         <Icon name="edit" className="w-3.5 h-3.5" />
                       </button>
@@ -623,10 +560,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
         {/* Pilar 4: Pengeluaran Tidak Tetap / Variable Cost */}
         <Card className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Icon name="shopping-bag" className="w-4 h-4" />
+                <Art name="shopping-bags" size={25} />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-foreground">Pengeluaran Variabel</h3>
@@ -658,7 +595,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
+                  className="tracker-line flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <Badge variant="outline" className="text-[10px] font-semibold py-0.5 px-2 shrink-0">
@@ -675,7 +612,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       </div>
                       {!isJajan && !isSehari && linkedWallet && (
                         <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                          <Icon name="wallet" className="w-2.5 h-2.5" />
+                          <WalletIcon wallet={linkedWallet} size={18} />
                           {linkedWallet.name}
                         </span>
                       )}
@@ -694,7 +631,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     <button
                       onClick={() => onEditPlan(item)}
                       className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent shrink-0"
-                      title="Edit"
+                      title="Ubah"
                     >
                       <Icon name="edit" className="w-3.5 h-3.5" />
                     </button>
@@ -734,10 +671,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
         {/* Pilar 5: Biaya Langganan & Hutang / Subscription & Debt */}
         <Card className="p-5 rounded-xl border bg-card shadow-sm space-y-4 lg:col-span-2">
-          <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <Icon name="file-text" className="w-4 h-4" />
+                <Art name="receipt" size={25} />
               </div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-foreground">Langganan & Cicilan</h3>
@@ -766,7 +703,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
+                    className="tracker-line flex items-center justify-between p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <Badge variant="outline" className="text-[10px] font-semibold py-0.5 px-2 shrink-0">
@@ -776,7 +713,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <span className="text-xs font-semibold text-foreground truncate block">{item.title}</span>
                         {linkedWallet && (
                           <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <Icon name="wallet" className="w-2.5 h-2.5" />
+                            <WalletIcon wallet={linkedWallet} size={18} />
                             {linkedWallet.name}
                           </span>
                         )}
@@ -795,7 +732,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <button
                         onClick={() => onEditPlan(item)}
                         className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent shrink-0"
-                        title="Edit"
+                        title="Ubah"
                       >
                         <Icon name="edit" className="w-3.5 h-3.5" />
                       </button>

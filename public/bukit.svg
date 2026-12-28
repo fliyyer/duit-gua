@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".9" y2=".4">
+      <stop stop-color="#06483e"/><stop offset=".65" stop-color="#096456"/><stop offset="1" stop-color="#268774"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#06483e"/><stop offset="1" stop-color="#06483e" stop-opacity="0"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-5 15h2l-6 12h4l-8 15h11v7h4v-7h11L5 27h4L3 15h2Z"/>
+    <path id="bird" d="M0 0q6-1 10 5 3-7 10-8"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v240H0z"/>
+  <circle cx="502" cy="99" r="67" fill="#f5dc85" opacity=".09"/>
+  <circle cx="502" cy="99" r="50" fill="#f5dc85" opacity=".13"/>
+  <circle cx="502" cy="99" r="36" fill="#ffdb80"/>
+  <g stroke="#fff4cb" stroke-linecap="round" opacity=".85" stroke-width="2">
+    <use href="#bird" x="398" y="66"/><use href="#bird" transform="translate(429 50) scale(.7)"/>
+    <use href="#bird" transform="translate(425 83) scale(.5)"/>
+  </g>
+  <path fill="#95c999" d="M265 184l112-52 19 4 52-32 14 4 20-7 27 15 61-20 30 4v140H265z"/>
+  <path fill="#5aad88" d="M235 214l150-88 56 16 56-18 38-23 35-15 30-4v158H235z"/>
+  <path fill="#358e72" d="M154 202q139-78 232-55t214-34v127H154z"/>
+  <path fill="#1c7460" d="M164 240q110-91 226-63c123 30 127-52 210-47v110z"/>
+  <path fill="#0b5349" d="M0 146q120-41 280 22t320-18v90H0z"/>
+  <g fill="#0b5349">
+    <use href="#pine" x="578" y="114"/><use href="#pine" x="597" y="101"/>
+    <use href="#pine" transform="translate(560 139) scale(.7)"/>
+    <use href="#pine" transform="translate(549 150) scale(.52)"/>
+  </g>
+  <path fill="#053e38" d="M0 185q138-57 300 14c115 50 225-32 300-23v64H0z"/>
+  <path fill="url(#shade)" d="M0 0h420v240H0z"/>
+</svg>

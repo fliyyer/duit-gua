@@ -1,3 +1,4 @@
+import { CategoryIcon } from '../components/FinanceIcon';
 import React from 'react';
 import { AppState, Budget } from '../types';
 import { formatRupiah, getCurrentMonthString } from '../utils/currency';
@@ -21,13 +22,14 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
   onEditBudget,
   onDeleteBudget,
 }) => {
-  const currentMonth = getCurrentMonthString();
+  const currentMonth = state.selectedMonth || getCurrentMonthString();
+  const budgets = state.budgets.filter(item => item.month === currentMonth);
 
   const monthExpenses = state.transactions.filter(
     (t) => t.type === 'expense' && t.date.startsWith(currentMonth)
   );
 
-  const budgetStats = state.budgets.map((b) => {
+  const budgetStats = budgets.map((b) => {
     const category = state.categories.find((c) => c.id === b.categoryId);
     const spent = monthExpenses
       .filter((t) => t.categoryId === b.categoryId)
@@ -40,7 +42,6 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
     return {
       ...b,
       categoryName: category?.name || 'Kategori Pengeluaran',
-      categoryIcon: category?.icon || 'target',
       categoryColor: category?.color || '#059669',
       spent,
       remaining,
@@ -49,7 +50,7 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
     };
   });
 
-  const totalBudgetLimit = state.budgets.reduce((s, b) => s + b.monthlyLimit, 0);
+  const totalBudgetLimit = budgets.reduce((s, b) => s + b.monthlyLimit, 0);
   const totalBudgetSpent = budgetStats.reduce((s, b) => s + b.spent, 0);
   const overallPercent = totalBudgetLimit > 0 ? Math.min(100, (totalBudgetSpent / totalBudgetLimit) * 100) : 0;
   const isOverallOver = totalBudgetSpent > totalBudgetLimit;
@@ -57,17 +58,17 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
   return (
     <div className="flex flex-col gap-4 pb-28">
       {/* Header Info Banner */}
-      <Card className="p-5 sm:p-6 bg-gradient-to-br from-card via-card to-emerald-500/5">
+      <Card className="p-5 sm:p-6 bg-gradient-to-br from-card via-card to-indigo-500/5">
         <div className="flex items-center justify-between mb-3 border-b-2 border-border pb-2.5">
           <span className="text-xs font-bold text-muted-foreground">
-            Batas Anggaran Bulan Ini
+            Anggaran terpakai
           </span>
           <span className="text-xs px-2.5 py-0.5 rounded-md bg-muted border-2 border-border shadow-brutal-xs font-bold text-foreground">
-            {state.budgets.length} Kategori Aktif
+            {budgets.length} kategori
           </span>
         </div>
 
-        <div className="flex items-baseline justify-between mb-2">
+        <div className="flex flex-wrap gap-2 items-baseline justify-between mb-2">
           <div>
             <p className="text-2xl font-extrabold tabular-nums text-foreground font-heading">
               {formatRupiah(totalBudgetSpent)}
@@ -99,7 +100,7 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
           className="w-full h-9 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-1.5 shadow-brutal-sm"
         >
           <Icon name="plus" className="w-4 h-4" />
-          <span>Pasang Batas Anggaran Baru</span>
+          <span>Tambah anggaran</span>
         </Button>
       </Card>
 
@@ -110,18 +111,11 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
             <Icon name="target" className="w-5 h-5" />
           </div>
           <h3 className="text-sm font-bold text-foreground">
-            Belum Ada Anggaran Bulanan
+            Belum ada anggaran bulan ini
           </h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-[240px]">
-            Buat batas belanja untuk kategori seperti makanan, bensin, atau nongkrong agar keuangan tetap terkendali.
+            Pilih kategori dan tentukan batas belanja untuk bulan ini.
           </p>
-          <Button
-            onClick={onOpenAddBudget}
-            size="sm"
-            className="mt-4 rounded-lg text-xs font-semibold"
-          >
-            + Mulai Buat Anggaran
-          </Button>
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
@@ -133,8 +127,8 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {budgetStats.map((item) => (
             <Card key={item.id} className="p-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-44">
                   <div
                     className="w-8 h-8 rounded-lg border-2 border-border shadow-brutal-xs flex items-center justify-center shrink-0"
                     style={{
@@ -142,13 +136,13 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
                       color: item.categoryColor,
                     }}
                   >
-                    <Icon name={item.categoryIcon} className="w-4 h-4" />
+                    <CategoryIcon id={item.categoryId} size={26} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-bold text-foreground truncate">
+                    <h4 className="text-xs font-bold text-foreground">
                       {item.categoryName}
                     </h4>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground">
                       {item.isOver ? (
                         <span className="text-rose-600 dark:text-rose-400 font-bold">
                           Kelebihan {formatRupiah(Math.abs(item.remaining))}
@@ -160,7 +154,7 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   <Badge
                     variant={item.isOver ? "destructive" : item.percent > 80 ? "warning" : "success"}
                     className="tabular-nums font-bold border-2"
@@ -209,8 +203,8 @@ export const BudgetsView: React.FC<BudgetsViewProps> = ({
                 }
               />
 
-              <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground tabular-nums gap-2">
-                <span className="truncate">{formatRupiah(item.spent)} terpakai</span>
+              <div className="flex flex-wrap items-center justify-between text-[11px] font-semibold text-muted-foreground tabular-nums gap-2">
+                <span>{formatRupiah(item.spent)} terpakai</span>
                 <span className="shrink-0">Batas: {formatRupiah(item.monthlyLimit)}</span>
               </div>
             </Card>

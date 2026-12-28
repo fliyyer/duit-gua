@@ -10,7 +10,7 @@ export function exportDataAsJSON(state: AppState): void {
   const downloadAnchor = document.createElement('a');
   const dateStr = new Date().toISOString().slice(0, 10);
   downloadAnchor.setAttribute('href', dataStr);
-  downloadAnchor.setAttribute('download', `duit-gua-backup-${dateStr}.json`);
+  downloadAnchor.setAttribute('download', `finity-cadangan-${dateStr}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();

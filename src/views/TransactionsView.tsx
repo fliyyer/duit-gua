@@ -1,6 +1,8 @@
+import { WalletLabel } from '../components/FinanceIcon';
+import { TransactionRow } from '../components/TransactionRow';
 import React, { useState, useMemo } from 'react';
 import { AppState, Transaction } from '../types';
-import { formatDateIndo, formatRupiah, getCurrentMonthString } from '../utils/currency';
+import { formatMonthIndo, formatDateIndo, formatRupiah, getCurrentMonthString } from '../utils/currency';
 import { Icon } from '../components/Icon';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -12,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
-import { Popconfirm } from '../components/Popconfirm';
+
 
 interface TransactionsViewProps {
   state: AppState;
@@ -30,7 +32,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedWalletId, setSelectedWalletId] = useState<string>('all');
-  const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthString());
+  const [selectedMonth, setSelectedMonth] = useState<string>(state.selectedMonth);
+  const months = Array.from(new Set([getCurrentMonthString(), state.selectedMonth, ...state.transactions.map(t => t.date.slice(0, 7))])).sort().reverse();
 
   const filteredTransactions = useMemo(() => {
     return state.transactions.filter((tx) => {
@@ -100,7 +103,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     <div className="flex flex-col gap-4 pb-28">
       {/* Search Bar & Add Button */}
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Icon
             name="search"
             className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -109,12 +112,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari transaksi atau catatan..."
+            placeholder="Cari transaksi"
             className="pl-10 pr-9 h-10 rounded-lg text-xs"
           />
           {searchTerm && (
             <button
-              onClick={() => setSearchTerm('')}
+              aria-label="Hapus pencarian" onClick={() => setSearchTerm('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <Icon name="x" className="w-4 h-4" />
@@ -134,7 +137,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       {/* Filter Chips Card */}
       <Card className="p-3 flex flex-col gap-2">
         {/* Tipe Transaksi */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
           {[
             { id: 'all', label: 'Semua Tipe' },
             { id: 'expense', label: 'Pengeluaran' },
@@ -144,7 +147,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               key={type.id}
               onClick={() => setSelectedType(type.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border-2 transition-all ${
+              className={`px-1 min-h-11 rounded-lg text-xs font-bold border-2 transition-all ${
                 selectedType === type.id
                   ? 'bg-primary text-primary-foreground border-border shadow-brutal-xs'
                   : 'bg-card border-border/50 text-muted-foreground hover:text-foreground hover:border-border'
@@ -159,13 +162,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <div className="grid grid-cols-2 gap-2 pt-2 border-t-2 border-border">
           <Select value={selectedWalletId} onValueChange={setSelectedWalletId}>
             <SelectTrigger className="h-9 text-xs bg-muted/60 border-input/40">
-              <SelectValue placeholder="Semua Dompet" />
+              <SelectValue placeholder="Dompet" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">Semua Dompet</SelectItem>
+              <SelectItem value="all" className="text-xs">Dompet</SelectItem>
               {state.wallets.map((w) => (
                 <SelectItem key={w.id} value={w.id} className="text-xs">
-                  {w.name}
+                  <WalletLabel wallet={w} balance={false} />
                 </SelectItem>
               ))}
             </SelectContent>
@@ -173,18 +176,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
           <Select value={selectedMonth} onValueChange={setSelectedMonth}>
             <SelectTrigger className="h-9 text-xs bg-muted/60 border-input/40">
-              <SelectValue placeholder="Semua Waktu" />
+              <SelectValue placeholder="Kapan saja" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">Semua Waktu</SelectItem>
-              <SelectItem value={getCurrentMonthString()} className="text-xs">Bulan Ini</SelectItem>
+              <SelectItem value="all" className="text-xs">Kapan saja</SelectItem>
+              {months.map(month => <SelectItem key={month} value={month} className="text-xs">
+                {month === getCurrentMonthString() ? 'Bulan ini' : formatMonthIndo(month)}
+              </SelectItem>)}
             </SelectContent>
           </Select>
         </div>
       </Card>
 
       {/* Ringkasan Hasil Filter */}
-      <div className="flex items-center justify-between text-xs px-1">
+      <div className="flex flex-wrap gap-2 items-center justify-between text-xs px-1">
         <span className="text-muted-foreground font-medium">
           Ditemukan <strong className="text-foreground">{filteredTransactions.length}</strong> transaksi
         </span>
@@ -209,18 +214,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <Icon name="search" className="w-5 h-5" />
           </div>
           <p className="text-sm font-bold text-foreground">
-            Tidak Ada Transaksi Sesuai
+            {state.transactions.length ? 'Transaksi tidak ditemukan' : 'Belum ada transaksi'}
           </p>
           <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
-            Coba ganti filter atau kata kunci pencarian Anda.
+            {state.transactions.length ? 'Coba ubah filter atau kata kunci.' : 'Mulai dengan mencatat uang masuk atau keluar.'}
           </p>
           <Button
             variant="outline"
             size="sm"
-            onClick={handleResetFilters}
+            onClick={state.transactions.length ? handleResetFilters : onOpenAddTransaction}
             className="mt-4 rounded-lg text-xs font-semibold"
           >
-            Reset Semua Filter
+            {state.transactions.length ? 'Reset filter' : 'Catat transaksi'}
           </Button>
         </Card>
       ) : (
@@ -233,7 +238,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             return (
               <Card key={date} className="p-4">
                 {/* Date Header */}
-                <div className="flex items-center justify-between pb-2 mb-2 border-b text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b text-xs">
                   <span className="font-bold text-foreground">
                     {formatDateIndo(date)}
                   </span>
@@ -246,117 +251,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
                 {/* List Items */}
                 <div className="divide-y">
-                  {txList.map((tx) => {
-                    const category = state.categories.find((c) => c.id === tx.categoryId);
-                    const wallet = state.wallets.find((w) => w.id === tx.walletId);
-                    const isIncome = tx.type === 'income';
-                    const isTransfer = tx.type === 'transfer';
-                    const toWallet = tx.toWalletId
-                      ? state.wallets.find((w) => w.id === tx.toWalletId)
-                      : null;
-
-                    return (
-                      <div
-                        key={tx.id}
-                        className="py-2.5 flex items-center justify-between group hover:bg-muted/40 rounded-lg px-2 transition-colors gap-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div
-                            className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: isTransfer
-                                ? 'rgba(14, 165, 233, 0.15)'
-                                : category
-                                ? `${category.color}20`
-                                : 'rgba(148, 163, 184, 0.2)',
-                              color: isTransfer ? '#0284c7' : category ? category.color : 'inherit',
-                            }}
-                          >
-                            <Icon
-                              name={
-                                isTransfer
-                                  ? 'arrow-left-right'
-                                  : category
-                                  ? category.icon
-                                  : isIncome
-                                  ? 'trending-up'
-                                  : 'trending-down'
-                              }
-                              className="w-4 h-4"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-foreground truncate">
-                              {isTransfer
-                                ? `Transfer: ${wallet?.name} -> ${toWallet?.name}`
-                                : category?.name || 'Transaksi'}
-                            </p>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate mt-0.5">
-                              <span className="font-semibold text-foreground/80 shrink-0">
-                                {formatDateIndo(tx.date, true)}
-                              </span>
-                              <span>•</span>
-                              <span className="truncate">{wallet?.name || 'Dompet'}</span>
-                              {tx.note && (
-                                <>
-                                  <span>•</span>
-                                  <span className="italic truncate">{tx.note}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-right">
-                            <p
-                              className={`text-xs font-extrabold tabular-nums ${
-                                isIncome
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : isTransfer
-                                  ? 'text-sky-600 dark:text-sky-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                              }`}
-                            >
-                              {isIncome ? '+' : isTransfer ? '' : '-'}
-                              {formatRupiah(tx.amount)}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground font-medium truncate max-w-[90px] sm:max-w-none">
-                              {wallet?.name || 'Dompet'}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-0.5 opacity-90 group-hover:opacity-100 transition-opacity shrink-0">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => onEditTransaction(tx)}
-                              className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
-                              title="Ubah transaksi"
-                            >
-                              <Icon name="edit" className="w-3.5 h-3.5" />
-                            </Button>
-                            <Popconfirm
-                              title="Hapus Transaksi?"
-                              description={`Hapus catatan ${formatRupiah(tx.amount)}? Saldo dompet akan disesuaikan.`}
-                              confirmText="Hapus"
-                              cancelText="Batal"
-                              onConfirm={() => onDeleteTransaction(tx.id)}
-                            >
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                title="Hapus transaksi"
-                              >
-                                <Icon name="trash" className="w-3.5 h-3.5" />
-                              </Button>
-                            </Popconfirm>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {txList.map(tx => (
+                    <TransactionRow key={tx.id} tx={tx} state={state}
+                      onEdit={onEditTransaction} onDelete={onDeleteTransaction} />
+                  ))}
                 </div>
               </Card>
             );

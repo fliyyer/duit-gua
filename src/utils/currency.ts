@@ -1,5 +1,5 @@
 /**
- * Utility pemformatan Rupiah dan tanggal untuk Duit Gua
+ * Utility pemformatan Rupiah dan tanggal untuk Finity
  */
 
 export function formatRupiah(amount: number, showPrefix: boolean = true): string {

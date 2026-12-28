@@ -1,6 +1,6 @@
+import { Art, WalletLabel } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
 import { DailyExpenseItem, Wallet } from '../types';
-import { Icon } from './Icon';
 import { formatRupiah, getTodayString, parseNumberInput } from '../utils/currency';
 import {
   Dialog,
@@ -78,7 +78,7 @@ export const DailyExpenseModal: React.FC<DailyExpenseModalProps> = ({
       return;
     }
     if (quantity <= 0) {
-      setError('Jumlah (Qty) minimal 1');
+      setError('Jumlah minimal 1');
       return;
     }
     if (!walletId) {
@@ -109,10 +109,10 @@ export const DailyExpenseModal: React.FC<DailyExpenseModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
-              <Icon name="shopping-bag" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="shopping-bags" size={24} />
             </div>
             <DialogTitle>
-              {editItem ? 'Ubah Pengeluaran Sehari-Hari' : 'Catat Pengeluaran Sehari-Hari'}
+              {editItem ? 'Ubah belanja harian' : 'Belanja harian'}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -138,7 +138,7 @@ export const DailyExpenseModal: React.FC<DailyExpenseModalProps> = ({
             </div>
             <div>
               <label htmlFor="de-wallet" className="block text-xs font-bold text-foreground mb-1.5">
-                Dompet / Sumber
+                Dompet
               </label>
               <Select value={walletId} onValueChange={setWalletId}>
                 <SelectTrigger id="de-wallet">
@@ -147,7 +147,7 @@ export const DailyExpenseModal: React.FC<DailyExpenseModalProps> = ({
                 <SelectContent>
                   {wallets.map((w) => (
                     <SelectItem key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
+                      <WalletLabel wallet={w} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -165,16 +165,16 @@ export const DailyExpenseModal: React.FC<DailyExpenseModalProps> = ({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Makan Bu Dede, Bensin Pertalite, Galon"
+              placeholder="Contoh: Bensin"
               autoFocus
             />
           </div>
 
-          {/* Jumlah (Qty) & Harga Satuan */}
+          {/* Jumlah & Harga Satuan */}
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label htmlFor="de-qty" className="block text-xs font-bold text-foreground mb-1.5">
-                Jumlah (Qty)
+                Jumlah
               </label>
               <Input
                 id="de-qty"

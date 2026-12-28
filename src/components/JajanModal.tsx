@@ -1,6 +1,6 @@
+import { Art, WalletLabel } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
 import { JajanItem, Wallet } from '../types';
-import { Icon } from './Icon';
 import { formatRupiah, getTodayString, parseNumberInput } from '../utils/currency';
 import {
   Dialog,
@@ -104,10 +104,10 @@ export const JajanModal: React.FC<JajanModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
-              <Icon name="coffee" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="hot-beverage" size={24} />
             </div>
             <DialogTitle>
-              {editItem ? 'Ubah Jajan & Nongkrong' : 'Catat Jajan & Nongkrong'}
+              {editItem ? 'Ubah jajan' : 'Catat jajan'}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -142,7 +142,7 @@ export const JajanModal: React.FC<JajanModalProps> = ({
                 <SelectContent>
                   {wallets.map((w) => (
                     <SelectItem key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
+                      <WalletLabel wallet={w} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -160,7 +160,7 @@ export const JajanModal: React.FC<JajanModalProps> = ({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Kopi, Makanan, Jajan Sore"
+              placeholder="Contoh: Kopi susu"
               autoFocus
             />
           </div>
@@ -206,14 +206,14 @@ export const JajanModal: React.FC<JajanModalProps> = ({
           {/* Keterangan / Catatan Tambahan */}
           <div>
             <label htmlFor="jj-note" className="block text-xs font-bold text-foreground mb-1.5">
-              Keterangan / Catatan (Opsional)
+              Catatan (opsional)
             </label>
             <Input
               id="jj-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Nongkrong bareng teman, promo buy 1 get 1"
+              placeholder="Contoh: Promo berdua"
             />
           </div>
 

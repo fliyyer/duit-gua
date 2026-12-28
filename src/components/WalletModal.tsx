@@ -1,6 +1,10 @@
+import { Shuffle } from 'lucide-react';
+import { heroes, randomHero, walletHero } from '../data/heroes';
+import { ProviderPicker } from './ProviderPicker';
+import { defaultWalletName, walletProvider, walletTypeNames, type Provider } from '../data/providers';
+import { Art } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
 import { Wallet, WalletType } from '../types';
-import { Icon } from './Icon';
 import { formatRupiah, parseNumberInput } from '../utils/currency';
 import {
   Dialog,
@@ -16,6 +20,7 @@ interface WalletModalProps {
   onClose: () => void;
   onSave: (wallet: Omit<Wallet, 'id'>, existingId?: string) => void;
   editWallet?: Wallet | null;
+  wallets: Wallet[];
 }
 
 const WALLET_COLORS = [
@@ -33,18 +38,28 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   onClose,
   onSave,
   editWallet,
+  wallets,
 }) => {
+  const [hero, setHero] = useState(heroes[0]);
   const [name, setName] = useState<string>('');
   const [type, setType] = useState<WalletType>('bank');
+  const [provider, setProvider] = useState<Provider>();
+  const [generic, setGeneric] = useState(false);
+  const selected = provider ?? (generic ? undefined : walletProvider({ type, name }));
   const [rawBalance, setRawBalance] = useState<string>('');
   const [color, setColor] = useState<string>(WALLET_COLORS[0]);
   const [accountNumber, setAccountNumber] = useState<string>('');
-  const [error, setError] = useState<string>('');
+  const fallback = defaultWalletName(type, selected, wallets.filter(w => w.id !== editWallet?.id));
 
   useEffect(() => {
     if (!isOpen) return;
+    setHero(editWallet ? walletHero(editWallet) : randomHero(wallets));
+    setGeneric(editWallet?.providerId === 'generic');
+    setProvider(editWallet ? walletProvider(editWallet) : undefined);
     if (editWallet) {
-      setName(editWallet.name);
+      const original = walletProvider(editWallet)?.name || walletTypeNames[editWallet.type];
+      setName(editWallet.name === original && !wallets.some(w => w.id !== editWallet.id && w.name === original)
+        ? '' : editWallet.name);
       setType(editWallet.type);
       setRawBalance(editWallet.balance.toString());
       setColor(editWallet.color || WALLET_COLORS[0]);
@@ -56,22 +71,19 @@ export const WalletModal: React.FC<WalletModalProps> = ({
       setColor(WALLET_COLORS[0]);
       setAccountNumber('');
     }
-    setError('');
-  }, [isOpen, editWallet]);
+  }, [isOpen, editWallet, wallets]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setError('Nama dompet / rekening wajib diisi');
-      return;
-    }
-
-    const balance = parseNumberInput(rawBalance);
+    const balance = editWallet && rawBalance === String(editWallet.balance)
+      ? editWallet.balance : parseNumberInput(rawBalance);
 
     onSave(
       {
-        name: name.trim(),
+        name: name.trim() || fallback,
         type,
+        heroId: hero.id,
+        providerId: selected?.id ?? 'generic',
         balance,
         color,
         accountNumber: accountNumber.trim() || undefined,
@@ -82,7 +94,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
     onClose();
   };
 
-  const numericBalance = parseNumberInput(rawBalance);
+  const numericBalance = Number(rawBalance);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -90,62 +102,64 @@ export const WalletModal: React.FC<WalletModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
-              <Icon name="wallet" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="credit-card" size={24} />
             </div>
             <DialogTitle>
-              {editWallet ? 'Ubah Informasi Dompet' : 'Tambah Dompet / Akun Baru'}
+              {editWallet ? 'Ubah dompet' : 'Tambah dompet'}
             </DialogTitle>
           </div>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:gap-4 pt-1">
-          {error && (
-            <div className="p-2.5 sm:p-3 rounded-lg bg-destructive/10 border-2 border-destructive/30 text-xs font-bold text-destructive">
-              {error}
-            </div>
+          <div className="wallet-kinds" role="group" aria-label="Jenis dompet">
+            {([
+              ['bank', 'Bank', 'bank'], ['ewallet', 'E-wallet', 'credit-card'],
+              ['cash', 'Tunai', 'dollar-banknote'], ['investment', 'Investasi', 'chart-increasing'],
+            ] as const).map(([kind, label, art]) => (
+              <button type="button" key={kind} aria-pressed={type === kind} onClick={() => {
+                if (kind === type) return;
+                setGeneric(false);
+                setProvider(undefined);
+                setType(kind);
+              }}>
+                <Art name={art} size={27} />{label}
+              </button>
+            ))}
+          </div>
+          {(type === 'bank' || type === 'ewallet') && (
+            <ProviderPicker type={type} selected={selected} onChoose={choice => {
+              setGeneric(!choice);
+              setProvider(choice);
+            }} />
           )}
 
           {/* Nama Dompet */}
           <div>
             <label htmlFor="wallet-name" className="block text-xs font-bold text-foreground mb-1">
-              Nama Dompet / Rekening
+              Nama dompet <span className="font-normal text-muted-foreground">(opsional)</span>
             </label>
             <Input
               id="wallet-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: BCA Tabungan, GoPay, Tunai Dompet"
-              autoFocus
+              placeholder={fallback}
+              aria-describedby="wallet-name-help"
             />
+            <p id="wallet-name-help" className="mt-1.5 text-xs text-muted-foreground">
+              {name.trim() ? 'Nama ini akan tampil di kartu dan riwayat.' : 'Jika kosong, nama kartu akan menjadi ' + fallback + '.'}
+            </p>
           </div>
 
-          {/* Tipe Dompet */}
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1">
-              Jenis Akun
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-              {[
-                { id: 'bank', label: 'Rekening Bank' },
-                { id: 'ewallet', label: 'E-Wallet' },
-                { id: 'cash', label: 'Uang Tunai' },
-                { id: 'investment', label: 'Investasi' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setType(item.id as WalletType)}
-                  className={`p-2 sm:p-2.5 rounded-lg border-2 text-xs font-bold transition-all active:translate-x-[1px] active:translate-y-[1px] ${
-                    type === item.id
-                      ? 'bg-primary text-primary-foreground border-border shadow-brutal-xs'
-                      : 'bg-card text-foreground border-border/40 hover:border-border hover:bg-accent'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <div className="hero-picker" style={{ backgroundColor: hero.color }}>
+            <img src={'/heroes/' + hero.id + '.webp'} alt="" style={{ objectPosition: 'center ' + hero.focus }} />
+            <div>
+              <span className="text-xs">Tema kartu</span>
+              <strong aria-live="polite">{hero.name}</strong>
             </div>
+            <button type="button" onClick={() => setHero(randomHero(wallets, hero.id))}>
+              <Shuffle size={16}/>Acak
+            </button>
           </div>
 
           {/* Saldo Saat Ini / Saldo Awal */}
@@ -161,7 +175,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 id="wallet-balance"
                 type="text"
                 inputMode="numeric"
-                value={numericBalance > 0 ? formatRupiah(numericBalance, false) : ''}
+                value={numericBalance !== 0 ? formatRupiah(numericBalance, false) : ''}
                 onChange={(e) => {
                   const num = parseNumberInput(e.target.value);
                   setRawBalance(num === 0 ? '' : num.toString());
@@ -186,18 +200,17 @@ export const WalletModal: React.FC<WalletModalProps> = ({
             />
           </div>
 
-          {/* Pilihan Warna */}
-          <div>
+          {!selected && <div>
             <label className="block text-xs font-bold text-foreground mb-2">
-              Warna Aksen Kartu
+              Warna ikon dompet
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {WALLET_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-md border-2 border-border transition-all active:translate-x-[1px] active:translate-y-[1px] ${
+                  className={`w-11 h-11 rounded-xl border-2 border-border transition-all active:translate-x-[1px] active:translate-y-[1px] ${
                     color === c ? 'scale-110 shadow-brutal ring-2 ring-offset-2 ring-primary' : 'opacity-80 hover:opacity-100 shadow-brutal-xs'
                   }`}
                   style={{ backgroundColor: c }}
@@ -205,7 +218,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 />
               ))}
             </div>
-          </div>
+          </div>}
 
           <div className="pt-2 flex gap-2">
             <Button

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="430" viewBox="0 0 460 430">
+  <defs>
+    <path id="spark" d="M0-6Q.6-.6 5 0Q.6.6 0 6Q-.6.6-5 0Q-.6-.6 0-6"/>
+    <g id="dust">
+      <circle cx="9" cy="72" r=".8"/><circle cx="31" cy="13" r="1"/>
+      <circle cx="75" cy="43" r=".6"/><circle cx="143" cy="98" r="1.2"/>
+      <circle cx="61" cy="141" r="1"/><circle cx="182" cy="21" r=".7"/>
+      <circle cx="213" cy="171" r=".8"/><circle cx="103" cy="182" r=".7"/>
+    </g>
+  </defs>
+  <g opacity=".7">
+    <use href="#dust"/><use href="#dust" transform="translate(448 206) rotate(180)"/>
+    <use href="#dust" transform="translate(0 420) rotate(-90)"/>
+    <use href="#dust" transform="translate(255 216)"/>
+  </g>
+  <use href="#spark" x="212" y="49"/><use href="#spark" x="57" y="228"/>
+  <use href="#spark" x="352" y="370"/><use href="#spark" x="423" y="119"/>
+  <path d="M253 118l35-36 37 12 23-49 43-20" fill="none" stroke="black" stroke-width=".8" opacity=".38"/>
+  <circle cx="253" cy="118" r="1.6"/><circle cx="288" cy="82" r="2"/>
+  <circle cx="325" cy="94" r="1.5"/><circle cx="348" cy="45" r="1.8"/><circle cx="391" cy="25" r="1.5"/>
+</svg>

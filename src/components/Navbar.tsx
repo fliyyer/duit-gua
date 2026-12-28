@@ -1,79 +1,28 @@
-import React from 'react';
 import { Icon } from './Icon';
-
-import { AuthUser } from '../context/AuthContext';
+import type { AuthUser } from '../context/AuthContext';
 
 interface NavbarProps {
-  totalBalance?: number;
-  selectedMonth?: string;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   user?: AuthUser | null;
-  onLogout?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
-  theme,
-  onToggleTheme,
-  onOpenSettings,
-  user,
-  onLogout,
-}) => {
+export function Navbar({ theme, onToggleTheme, onOpenSettings, user }: NavbarProps) {
+  const name = user?.displayName || user?.email?.split('@')[0] || 'Profil';
   return (
-    <header className="lg:hidden sticky top-0 z-30 w-full bg-background/95 backdrop-blur-md border-b-2 border-border transition-colors">
-      <div className="w-full px-4 h-14 flex items-center justify-between gap-3">
-        {/* App Title & Logo */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center border-2 border-border shadow-brutal-xs shrink-0">
-            <Icon name="wallet" className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-extrabold text-foreground leading-tight tracking-tight font-heading">
-              Duit Gua
-            </h1>
-            <p className="text-[11px] font-medium text-muted-foreground leading-none truncate mt-0.5">
-              Catatan Keuangan
-            </p>
-          </div>
-        </div>
-
-        {/* Action Buttons: Dark Mode & Settings */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="w-8 h-8 rounded-lg border-2 border-border bg-card text-foreground hover:bg-accent shadow-brutal-xs flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-            aria-label={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
-            title={theme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}
-          >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="w-8 h-8 rounded-lg border-2 border-border bg-card text-foreground hover:bg-accent shadow-brutal-xs flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-            aria-label="Buka Pengaturan dan Backup Data"
-            title="Pengaturan & Backup"
-          >
-            <Icon name="settings" className="w-4 h-4" />
-          </button>
-
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-8 h-8 rounded-lg border-2 border-border bg-card text-destructive hover:bg-destructive/10 shadow-brutal-xs flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all ml-0.5"
-              aria-label="Keluar akun"
-              title={user ? `Keluar (${user.displayName || user.email})` : 'Keluar'}
-            >
-              <Icon name="log-out" className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+    <header className="mobile-header lg:hidden">
+      <div className="flex items-center gap-2 text-xl tracking-tight font-extrabold">
+        <img className="brand-icon" src="/finity.svg" alt="" />Finity
+      </div>
+      <div className="flex items-center gap-1">
+        <button aria-label={theme === 'dark' ? 'Tema terang' : 'Tema gelap'} onClick={onToggleTheme}>
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="size-5" />
+        </button>
+        <button onClick={onOpenSettings} aria-label={'Pengaturan akun ' + name}>
+          <span className="grid place-items-center size-9 rounded-full bg-primary/10 text-primary font-bold">{name.charAt(0).toUpperCase()}</span>
+        </button>
       </div>
     </header>
   );
-};
-
+}

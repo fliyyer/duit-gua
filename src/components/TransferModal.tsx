@@ -1,5 +1,7 @@
+import { Art, WalletLabel } from './FinanceIcon';
 import React, { useState, useEffect } from 'react';
-import { Wallet } from '../types';
+import { Wallet, Transaction } from '../types';
+import { effectOnWallet } from '../utils/transactionBalance';
 import { Icon } from './Icon';
 import { formatRupiah, getTodayString, parseNumberInput } from '../utils/currency';
 import {
@@ -22,13 +24,8 @@ import { DatePicker } from './ui/date-picker';
 interface TransferModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onTransfer: (data: {
-    fromWalletId: string;
-    toWalletId: string;
-    amount: number;
-    date: string;
-    note: string;
-  }) => void;
+  onTransfer: (data: Omit<Transaction, 'id' | 'createdAt'>, id?: string) => Promise<boolean>;
+  editTransfer: Transaction | null;
   wallets: Wallet[];
 }
 
@@ -36,6 +33,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   isOpen,
   onClose,
   onTransfer,
+  editTransfer,
   wallets,
 }) => {
   const [fromWalletId, setFromWalletId] = useState<string>('');
@@ -47,20 +45,15 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    if (wallets.length >= 2) {
-      setFromWalletId(wallets[0].id);
-      setToWalletId(wallets[1].id);
-    } else if (wallets.length === 1) {
-      setFromWalletId(wallets[0].id);
-      setToWalletId('');
-    }
-    setRawAmount('');
-    setDate(getTodayString());
-    setNote('');
+    setFromWalletId(editTransfer?.walletId ?? wallets[0]?.id ?? '');
+    setToWalletId(editTransfer?.toWalletId ?? wallets[1]?.id ?? '');
+    setRawAmount(editTransfer?.amount.toString() ?? '');
+    setDate(editTransfer?.date ?? getTodayString());
+    setNote(editTransfer?.note ?? '');
     setError('');
-  }, [isOpen, wallets]);
+  }, [isOpen, wallets, editTransfer]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseNumberInput(rawAmount);
 
@@ -69,7 +62,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       return;
     }
 
-    if (!fromWalletId || !toWalletId) {
+    if (!sourceWallet || !wallets.some(w => w.id === toWalletId)) {
       setError('Silakan pilih dompet sumber dan dompet tujuan');
       return;
     }
@@ -79,21 +72,23 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       return;
     }
 
-    const sourceWallet = wallets.find((w) => w.id === fromWalletId);
-    if (sourceWallet && sourceWallet.balance < amount) {
-      setError(`Saldo ${sourceWallet.name} tidak cukup (${formatRupiah(sourceWallet.balance)})`);
+    const available = sourceWallet.balance - effectOnWallet(fromWalletId, editTransfer ?? undefined);
+    if (available < amount) {
+      setError(`Saldo ${sourceWallet.name} tidak cukup (${formatRupiah(available)})`);
       return;
     }
 
-    onTransfer({
-      fromWalletId,
+    const saved = await onTransfer({
+      type: 'transfer',
+      walletId: fromWalletId,
       toWalletId,
       amount,
       date,
       note: note.trim() || 'Transfer antar dompet',
-    });
+    }, editTransfer?.id);
 
-    onClose();
+    if (saved) onClose();
+    else setError('Transfer belum tersimpan. Coba lagi.');
   };
 
   const numericAmount = parseNumberInput(rawAmount);
@@ -105,9 +100,9 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary border-2 border-border shadow-brutal-xs flex items-center justify-center">
-              <Icon name="arrow-left-right" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Art name="money-with-wings" size={24} />
             </div>
-            <DialogTitle>Pindah Saldo / Transfer</DialogTitle>
+            <DialogTitle>{editTransfer ? 'Ubah transfer' : 'Transfer saldo'}</DialogTitle>
           </div>
         </DialogHeader>
 
@@ -121,6 +116,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               id="transfer-amount"
               type="text"
               inputMode="numeric"
+              aria-label="Nominal transfer"
               value={numericAmount > 0 ? formatRupiah(numericAmount, false) : ''}
               onChange={(e) => {
                 const num = parseNumberInput(e.target.value);
@@ -145,7 +141,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="source-wallet" className="text-xs font-bold text-foreground">
-                Dari Dompet (Sumber)
+                Dari dompet
               </label>
               {sourceWallet && (
                 <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -160,7 +156,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               <SelectContent>
                 {wallets.map((w) => (
                   <SelectItem key={w.id} value={w.id}>
-                    {w.name} ({formatRupiah(w.balance)})
+                    <WalletLabel wallet={w} />
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -170,7 +166,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           {/* Dompet Tujuan */}
           <div>
             <label htmlFor="dest-wallet" className="block text-xs font-bold text-foreground mb-1.5">
-              Ke Dompet (Tujuan)
+              Ke dompet
             </label>
             <Select value={toWalletId} onValueChange={setToWalletId}>
               <SelectTrigger id="dest-wallet">
@@ -181,7 +177,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                   .filter((w) => w.id !== fromWalletId)
                   .map((w) => (
                     <SelectItem key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
+                      <WalletLabel wallet={w} />
                     </SelectItem>
                   ))}
               </SelectContent>
@@ -210,7 +206,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Tarik tunai ATM, Top up e-wallet"
+              placeholder="Contoh: Tarik tunai"
             />
           </div>
 
@@ -227,7 +223,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               type="submit"
               className="flex-[2] rounded-lg bg-primary text-primary-foreground font-semibold"
             >
-              Kirim Saldo
+              {editTransfer ? 'Simpan perubahan' : 'Catat transfer'}
             </Button>
           </div>
         </form>

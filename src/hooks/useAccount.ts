@@ -16,16 +16,20 @@ export function useAccount(uid: string) {
     setAccount(null);
     setError('');
     const reconnect = () => setAttempt(value => value + 1);
-    const disconnect = () => setAccount(null);
+    const disconnect = () => {
+      setAccount(null);
+      setError('Koneksi terputus. Periksa koneksi internet.');
+    };
     window.addEventListener('online', reconnect);
     window.addEventListener('offline', disconnect);
+    if (!navigator.onLine) disconnect();
     const unsubscribe = subscribeAccount(firebase.db, uid, value => {
       if (active) setAccount(navigator.onLine ? value : null);
     }, err => {
       if (!active) return;
       console.error(err);
       setAccount(null);
-      setError('Data akun gagal dimuat. Periksa koneksi dan izin Firestore.');
+      if (navigator.onLine) setError('Data akun gagal dimuat. Periksa koneksi dan akses akun.');
     });
     return () => {
       active = false;

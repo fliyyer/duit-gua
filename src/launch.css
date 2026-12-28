@@ -1,0 +1,100 @@
+/* Also loaded before React and the main stylesheet. */
+body:has(.launch) { margin: 0; background: #080c20; }
+.launch {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 1.5rem 12vh;
+  color: white;
+  font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 43%, #4637a14d, transparent 52%),
+    radial-gradient(ellipse at 80% 90%, #40247880, transparent 50%),
+    linear-gradient(#06091b, #101539 80%, #262360);
+}
+.launch::before, .launch::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.launch::before {
+  inset: 0;
+  background: #c8d6ff;
+  mask: url('/universe/stars.svg') repeat;
+  opacity: .55;
+}
+.launch::after {
+  top: 86%;
+  width: max(160vw, 85vh);
+  height: max(95vw, 65vh);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #06091b 64%, #17174b 69%, #676ae8 70.5%, #f4ebff 71%);
+  box-shadow: 0 -2px 4px #e2deff, 0 -6px 20px #818cf8, 0 -18px 75px #6366f199;
+}
+.launch-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.75rem;
+  aspect-ratio: 1;
+  margin: 1rem 0 2.15rem;
+  border-radius: 24%;
+  box-shadow: 0 0 0 1px #bcbaff55, 0 0 48px #6366f187;
+}
+.launch-mark img { display: block; width: 100%; }
+.launch-mark::before, .launch-mark::after {
+  content: "";
+  position: absolute;
+  height: 70%;
+  width: 195%;
+  border-radius: 50%;
+  transform: rotate(-24deg);
+}
+.launch-mark::before { z-index: -1; border: 1px solid #a5b4fc75; }
+.launch-mark::after {
+  border-bottom: 2px solid #b6aeff;
+  background: radial-gradient(circle at 82% 88%, white 2px, #b89bff 3px, transparent 10px);
+  filter: drop-shadow(0 0 5px #947aff);
+}
+.launch h1 { margin: 0; font-size: 2.4rem; font-weight: 800; letter-spacing: -.06em; line-height: 1.2; }
+.launch p { max-width: 21rem; margin: 1rem 0 0; color: #d1d5f8; font-size: .875rem; line-height: 1.55; }
+.launch-bar {
+  width: min(14rem, 70vw);
+  height: 5px;
+  margin-top: 2rem;
+  background: #a5b4fc30;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.launch-bar::before {
+  content: "";
+  display: block;
+  width: 50%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #a78bfa, #eef2ff);
+  box-shadow: 0 0 12px #8b5cf6;
+  transform: translateX(50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .launch-bar::before { animation: loading-sweep 1.55s ease-in-out infinite; }
+  .launch-mark { animation: logo-glow 3s ease-in-out infinite alternate; }
+}
+@keyframes loading-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+@keyframes logo-glow { to { box-shadow: 0 0 0 1px #bcbaffaa, 0 0 72px #8b5cf6ad; } }
+.launch-actions { display: flex; gap: .75rem; margin-top: 1.25rem; }
+.launch-actions button { min-height: 44px; padding: .5rem 1rem; border: 1px solid #ffffff54; border-radius: .8rem; font-weight: 600; }
+.launch-actions button:first-child { background: #4f46e5; }
+.launch-actions button:focus-visible { outline-color: white; }

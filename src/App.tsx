@@ -1,3 +1,4 @@
+import { updateBalances } from './utils/transactionBalance';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   AppState,
@@ -13,6 +14,7 @@ import {
 } from './types';
 import { clearAllData } from './utils/storage';
 import { Navbar } from './components/Navbar';
+import { MonthPicker } from './components/MonthPicker';
 import { BottomNav } from './components/BottomNav';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { ToastContainer, ToastMessage } from './components/Toast';
@@ -33,26 +35,35 @@ import { WalletsView } from './views/WalletsView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { getCurrentMonthString } from './utils/currency';
 import { useAuth } from './context/AuthContext';
+import { LoadingScreen } from './components/LoadingScreen';
 import { AuthView } from './views/AuthView';
+import { useDailyUniverse } from './hooks/useDailyUniverse';
 import { useAccount } from './hooks/useAccount';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 
 export const App: React.FC = () => {
   const { user, loading } = useAuth();
-  if (loading) return <p className="p-6">Memuat Duit Gua...</p>;
+  if (loading) return <LoadingScreen />;
   if (!user) return <AuthView />;
   return <FinanceApp key={user.uid} uid={user.uid} />;
 };
 
 function FinanceApp({ uid }: { uid: string }) {
+  const stone = useDailyUniverse();
   const { user, logout } = useAuth();
   const { account, saving, save, error, retry } = useAccount(uid);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthString);
   const state = { ...(account?.state ?? clearAllData()), selectedMonth };
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
+  const titles: Record<TabType, string> = {
+    dashboard: 'Ringkasan', transactions: 'Riwayat transaksi', wallets: 'Dompet',
+    budgets: 'Anggaran', trackers: 'Catatan harian', planner: 'Rencana keuangan',
+  };
+  useEffect(() => { window.scrollTo(0, 0); }, [currentTab]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   // Modals state
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
+  const [initialType, setInitialType] = useState<'expense' | 'income'>('expense');
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -94,6 +105,7 @@ function FinanceApp({ uid }: { uid: string }) {
   // Close stale forms when another device updates the account.
   useEffect(() => {
     setIsTxModalOpen(false);
+    setEditingTx(null);
     setIsTransferModalOpen(false);
     setIsWalletModalOpen(false);
     setIsBudgetModalOpen(false);
@@ -115,7 +127,7 @@ function FinanceApp({ uid }: { uid: string }) {
   // Toast helper
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    setToasts((prev) => [...prev, { id, message, type }]);
+    setToasts((prev) => [...prev.filter(t => t.message !== message), { id, message, type }].slice(-2));
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
@@ -127,12 +139,16 @@ function FinanceApp({ uid }: { uid: string }) {
 
   const setState = (update: React.SetStateAction<AppState>) => {
     const next = typeof update === 'function' ? update(state) : update;
-    if (next === state) return;
-    save(next)
-      .then(() => showToast('Perubahan tersimpan.', 'success'))
+    if (next === state) return Promise.resolve(false);
+    return save(next)
+      .then(() => {
+        showToast('Perubahan tersimpan.', 'success');
+        return true;
+      })
       .catch((err: Error) => {
         console.error(err);
-        showToast('code' in err ? 'Gagal menyimpan ke Firestore. Periksa koneksi dan izin akun.' : err.message, 'error');
+        showToast('code' in err ? 'Perubahan belum tersimpan. Periksa koneksi dan akses akun.' : err.message, 'error');
+        return false;
       });
   };
 
@@ -144,7 +160,12 @@ function FinanceApp({ uid }: { uid: string }) {
     }));
   };
 
-  const handleSelectMonth = setSelectedMonth;
+
+  const openTransaction = useCallback((type: 'expense' | 'income' = 'expense') => {
+    setInitialType(type);
+    setEditingTx(null);
+    setIsTxModalOpen(true);
+  }, []);
 
   // Keyboard shortcut: '+' to add transaction when outside inputs
   useEffect(() => {
@@ -155,79 +176,36 @@ function FinanceApp({ uid }: { uid: string }) {
       }
       if (e.key === '+' || e.key === 'n') {
         e.preventDefault();
-        setEditingTx(null);
-        setIsTxModalOpen(true);
+        openTransaction();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [openTransaction]);
 
   // Save Transaction (Add or Edit)
   const handleSaveTransaction = (
     txData: Omit<Transaction, 'id' | 'createdAt'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      let updatedWallets = [...prev.wallets];
-      let updatedTransactions = [...prev.transactions];
-
-      if (existingId) {
-        // Revert efek transaksi lama pada saldo dompet
-        const oldTx = prev.transactions.find((t) => t.id === existingId);
-        if (oldTx) {
-          if (oldTx.type === 'expense') {
-            updatedWallets = updatedWallets.map((w) =>
-              w.id === oldTx.walletId ? { ...w, balance: w.balance + oldTx.amount } : w
-            );
-          } else if (oldTx.type === 'income') {
-            updatedWallets = updatedWallets.map((w) =>
-              w.id === oldTx.walletId ? { ...w, balance: w.balance - oldTx.amount } : w
-            );
-          }
-        }
-
-        // Terapkan efek transaksi baru pada saldo dompet
-        if (txData.type === 'expense') {
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === txData.walletId ? { ...w, balance: w.balance - txData.amount } : w
-          );
-        } else if (txData.type === 'income') {
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === txData.walletId ? { ...w, balance: w.balance + txData.amount } : w
-          );
-        }
-
-        updatedTransactions = updatedTransactions.map((t) =>
-          t.id === existingId ? { ...t, ...txData } : t
-        );
-      } else {
-        // Transaksi Baru
-        const newTx: Transaction = {
-          ...txData,
-          id: 'tx-' + Date.now(),
-          createdAt: Date.now(),
-        };
-
-        if (txData.type === 'expense') {
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === txData.walletId ? { ...w, balance: w.balance - txData.amount } : w
-          );
-        } else if (txData.type === 'income') {
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === txData.walletId ? { ...w, balance: w.balance + txData.amount } : w
-          );
-        }
-
-        updatedTransactions = [newTx, ...updatedTransactions];
-      }
-
+    return setState((prev) => {
+      const previous = existingId ? prev.transactions.find(t => t.id === existingId) : undefined;
+      if (existingId && !previous) return prev;
+      const next: Transaction = previous
+        ? { ...previous, ...txData }
+        : { ...txData, id: 'tx-' + Date.now(), createdAt: Date.now() };
       return {
         ...prev,
-        wallets: updatedWallets,
-        transactions: updatedTransactions,
+        wallets: updateBalances(prev.wallets, previous, next),
+        transactions: previous ? prev.transactions.map(t => t.id === existingId ? next : t) : [next, ...prev.transactions],
       };
     });
+  };
+
+  const editTransaction = (tx: Transaction) => {
+    setEditingTx(tx);
+    if (tx.type === 'transfer') setIsTransferModalOpen(true);
+    else setIsTxModalOpen(true);
   };
 
   // Delete Transaction
@@ -244,28 +222,9 @@ function FinanceApp({ uid }: { uid: string }) {
       variant: 'destructive',
       onConfirm: () => {
         setState((prev) => {
-          let updatedWallets = [...prev.wallets];
-
-          if (tx.type === 'expense') {
-            updatedWallets = updatedWallets.map((w) =>
-              w.id === tx.walletId ? { ...w, balance: w.balance + tx.amount } : w
-            );
-          } else if (tx.type === 'income') {
-            updatedWallets = updatedWallets.map((w) =>
-              w.id === tx.walletId ? { ...w, balance: w.balance - tx.amount } : w
-            );
-          } else if (tx.type === 'transfer' && tx.toWalletId) {
-            // Revert transfer
-            updatedWallets = updatedWallets.map((w) => {
-              if (w.id === tx.walletId) return { ...w, balance: w.balance + tx.amount };
-              if (w.id === tx.toWalletId) return { ...w, balance: w.balance - tx.amount };
-              return w;
-            });
-          }
-
           return {
             ...prev,
-            wallets: updatedWallets,
+            wallets: updateBalances(prev.wallets, tx),
             transactions: prev.transactions.filter((t) => t.id !== id),
             dailyExpenses: prev.dailyExpenses.filter((d) => d.transactionId !== id),
             jajanItems: prev.jajanItems.filter((j) => j.transactionId !== id),
@@ -273,45 +232,6 @@ function FinanceApp({ uid }: { uid: string }) {
         });
       },
     });
-  };
-
-  // Transfer between wallets
-  const handleTransfer = (data: {
-    fromWalletId: string;
-    toWalletId: string;
-    amount: number;
-    date: string;
-    note: string;
-  }) => {
-    setState((prev) => {
-      const fromW = prev.wallets.find((w) => w.id === data.fromWalletId);
-      const toW = prev.wallets.find((w) => w.id === data.toWalletId);
-      if (!fromW || !toW) return prev;
-
-      const updatedWallets = prev.wallets.map((w) => {
-        if (w.id === data.fromWalletId) return { ...w, balance: w.balance - data.amount };
-        if (w.id === data.toWalletId) return { ...w, balance: w.balance + data.amount };
-        return w;
-      });
-
-      const newTx: Transaction = {
-        id: 'tx-' + Date.now(),
-        type: 'transfer',
-        amount: data.amount,
-        walletId: data.fromWalletId,
-        toWalletId: data.toWalletId,
-        date: data.date,
-        note: data.note,
-        createdAt: Date.now(),
-      };
-
-      return {
-        ...prev,
-        wallets: updatedWallets,
-        transactions: [newTx, ...prev.transactions],
-      };
-    });
-
   };
 
   // Wallet CRUD
@@ -818,18 +738,19 @@ function FinanceApp({ uid }: { uid: string }) {
 
   if (!account) {
     return (
-      <main className="min-h-screen bg-background text-foreground grid place-content-center gap-4 text-center p-6">
-        <p role="status">{error || (navigator.onLine ? 'Menghubungkan ke Firestore...' : 'Koneksi terputus. Menunggu internet...')}</p>
-        <button onClick={retry} className="font-bold text-primary">Coba lagi</button>
-        <button onClick={logout}>Keluar</button>
-      </main>
+      <LoadingScreen
+        message="Memuat data keuangan…"
+        error={error}
+        retry={retry}
+        logout={logout}
+      />
     );
   }
 
-  const totalBalance = state.wallets.reduce((sum, w) => sum + w.balance, 0);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row w-full transition-colors">
+    <div className="universe min-h-screen text-foreground flex flex-col lg:flex-row w-full"
+      data-stone={stone} style={{ '--scene': `url(/universe/${stone}.webp)` } as React.CSSProperties}>
       {saving && (
         <div role="status" className="fixed inset-0 z-[100] flex items-start justify-center bg-background/30 pt-4">
           <span className="rounded-lg bg-card p-3 shadow">Menyimpan...</span>
@@ -845,17 +766,12 @@ function FinanceApp({ uid }: { uid: string }) {
       <DesktopSidebar
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
-        totalBalance={totalBalance}
-        selectedMonth={state.selectedMonth}
         theme={state.theme}
         onToggleTheme={handleToggleTheme}
         onOpenSettings={() => setIsSettingsOpen(true)}
         user={user}
         onLogout={handleLogout}
-        onOpenAddTransaction={() => {
-          setEditingTx(null);
-          setIsTxModalOpen(true);
-        }}
+        onOpenAddTransaction={() => openTransaction()}
         onOpenAddDailyExpense={() => {
           setEditingDailyExpense(null);
           setIsDailyExpenseModalOpen(true);
@@ -867,33 +783,32 @@ function FinanceApp({ uid }: { uid: string }) {
       />
 
       {/* Main Content Area (Expands responsive on Desktop, native mobile feel on phone) */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-dvh">
         {/* Sticky Mobile Topbar (Hidden on lg: desktop) */}
         <Navbar
-          totalBalance={totalBalance}
-          selectedMonth={state.selectedMonth}
           theme={state.theme}
           onToggleTheme={handleToggleTheme}
           onOpenSettings={() => setIsSettingsOpen(true)}
           user={user}
-          onLogout={handleLogout}
         />
 
         {/* Content Container (Full width responsive) */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-6">
+        <main className="workspace flex-1 max-w-7xl w-full mx-auto" data-page={currentTab}>
+          {currentTab !== 'dashboard' && (
+            <div className="page-heading">
+              <h1 className="page-title">{titles[currentTab]}</h1>
+              {['planner', 'trackers', 'budgets'].includes(currentTab) &&
+                <MonthPicker month={selectedMonth} onChange={setSelectedMonth} />}
+            </div>
+          )}
           {currentTab === 'dashboard' && (
             <DashboardView
+              onSelectMonth={setSelectedMonth}
               state={state}
               onSelectTab={setCurrentTab}
-              onOpenAddTransaction={() => {
-                setEditingTx(null);
-                setIsTxModalOpen(true);
-              }}
+              onOpenAddTransaction={openTransaction}
               onOpenTransfer={() => setIsTransferModalOpen(true)}
-              onEditTransaction={(tx) => {
-                setEditingTx(tx);
-                setIsTxModalOpen(true);
-              }}
+              onEditTransaction={editTransaction}
               onDeleteTransaction={handleDeleteTransaction}
             />
           )}
@@ -901,7 +816,6 @@ function FinanceApp({ uid }: { uid: string }) {
           {currentTab === 'planner' && (
             <PlannerView
               state={state}
-              onSelectMonth={handleSelectMonth}
               onOpenAddPlan={(group) => {
                 setEditingPlan(null);
                 setDefaultPlanGroup(group || 'fixed_cost');
@@ -919,7 +833,6 @@ function FinanceApp({ uid }: { uid: string }) {
           {currentTab === 'trackers' && (
             <DailyTrackersView
               state={state}
-              onSelectMonth={handleSelectMonth}
               onOpenAddDailyExpense={() => {
                 setEditingDailyExpense(null);
                 setIsDailyExpenseModalOpen(true);
@@ -944,14 +857,8 @@ function FinanceApp({ uid }: { uid: string }) {
           {currentTab === 'transactions' && (
             <TransactionsView
               state={state}
-              onOpenAddTransaction={() => {
-                setEditingTx(null);
-                setIsTxModalOpen(true);
-              }}
-              onEditTransaction={(tx) => {
-                setEditingTx(tx);
-                setIsTxModalOpen(true);
-              }}
+              onOpenAddTransaction={() => openTransaction()}
+              onEditTransaction={editTransaction}
               onDeleteTransaction={handleDeleteTransaction}
             />
           )}
@@ -990,12 +897,10 @@ function FinanceApp({ uid }: { uid: string }) {
 
         {/* Bottom Navigation (Only visible on mobile / tablet < lg) */}
         <BottomNav
+          onOpenTransfer={() => setIsTransferModalOpen(true)}
           currentTab={currentTab}
           onSelectTab={setCurrentTab}
-          onOpenAddTransaction={() => {
-            setEditingTx(null);
-            setIsTxModalOpen(true);
-          }}
+          onOpenAddTransaction={openTransaction}
           onOpenAddDailyExpense={() => {
             setEditingDailyExpense(null);
             setIsDailyExpenseModalOpen(true);
@@ -1014,6 +919,7 @@ function FinanceApp({ uid }: { uid: string }) {
           setIsTxModalOpen(false);
           setEditingTx(null);
         }}
+        initialType={initialType}
         onSave={handleSaveTransaction}
         categories={state.categories}
         wallets={state.wallets}
@@ -1022,12 +928,14 @@ function FinanceApp({ uid }: { uid: string }) {
 
       <TransferModal
         isOpen={isTransferModalOpen}
-        onClose={() => setIsTransferModalOpen(false)}
-        onTransfer={handleTransfer}
+        onClose={() => { setIsTransferModalOpen(false); setEditingTx(null); }}
+        editTransfer={editingTx?.type === 'transfer' ? editingTx : null}
+        onTransfer={handleSaveTransaction}
         wallets={state.wallets}
       />
 
       <WalletModal
+        wallets={state.wallets}
         isOpen={isWalletModalOpen}
         onClose={() => {
           setIsWalletModalOpen(false);
