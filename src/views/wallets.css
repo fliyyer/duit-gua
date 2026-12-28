@@ -128,7 +128,8 @@
 .pass-toggle { max-width: 100%; text-align: left; }
 .pass-toggle[data-sortable=true]::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 .pass-account { position: relative; z-index: 2; display: inline-flex; vertical-align: middle; margin-left: .25rem; }
-.pass-account button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: white; background: #09132680; }
+.pass-account button { display: inline-grid; place-items: center; padding: 2px; color: inherit; background: none; opacity: .85; }
+.pass-account button:hover { opacity: 1; }
 .pass-account .copy-error { position: absolute; right: 0; bottom: 0; font-size: .7rem; }
 
 .wallet-sort-mode { display: flex; align-items: center; gap: .35rem; margin: 0 0 .5rem auto; padding: .4rem .55rem; border-radius: .5rem; color: hsl(var(--primary)); font-size: .8rem; font-weight: 600; }
