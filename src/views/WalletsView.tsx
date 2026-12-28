@@ -7,13 +7,14 @@ import './wallets.css';
 
 interface WalletsViewProps {
   state: AppState;
+  onMoveWallet: (id: string, targetId: string) => void;
   onOpenAddWallet: () => void;
   onOpenTransfer: () => void;
   onEditWallet: (wallet: Wallet) => void;
   onDeleteWallet: (id: string) => void;
 }
 
-export function WalletsView({ state, onOpenAddWallet, onOpenTransfer, onEditWallet, onDeleteWallet }: WalletsViewProps) {
+export function WalletsView({ state, onMoveWallet, onOpenAddWallet, onOpenTransfer, onEditWallet, onDeleteWallet }: WalletsViewProps) {
   const { wallets } = state;
   const totalBalance = wallets.reduce((sum, w) => sum + w.balance, 0);
 
@@ -32,7 +33,7 @@ export function WalletsView({ state, onOpenAddWallet, onOpenTransfer, onEditWall
         </div>
       </section>
 
-      <WalletStack state={state} onEditWallet={onEditWallet} onDeleteWallet={onDeleteWallet} />
+      <WalletStack onMoveWallet={onMoveWallet} state={state} onEditWallet={onEditWallet} onDeleteWallet={onDeleteWallet} />
     </div>
   );
 }

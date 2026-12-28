@@ -14,6 +14,7 @@ import { Progress } from '../components/ui/progress';
 
 interface DashboardViewProps {
   state: AppState;
+  onMoveWallet: (id: string, targetId: string) => void;
   onSelectMonth: (month: string) => void;
   onSelectTab: (tab: TabType) => void;
   onOpenAddTransaction: (type?: 'income' | 'expense') => void;
@@ -23,7 +24,7 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
-  state, onSelectMonth,
+  state, onMoveWallet, onSelectMonth,
   onSelectTab,
   onOpenAddTransaction,
   onOpenTransfer,
@@ -119,7 +120,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 className="font-bold tracking-tight">Dompet saya</h2>
             <button onClick={() => onSelectTab('wallets')} className="text-xs text-primary font-bold">Kelola</button>
           </div>
-          <WalletStack state={state} hidden={hidden} />
+          <WalletStack onMoveWallet={onMoveWallet} state={state} hidden={hidden} />
         </section>
         <div className="overview-ledger space-y-5 min-w-0">
           <Card>

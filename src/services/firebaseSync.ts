@@ -19,7 +19,7 @@ function decode(snapshot: QuerySnapshot): Account {
   if (snapshot.empty) return { state, revision: 0 };
   const meta = snapshot.docs.find(d => d.id === 'meta')?.data();
   if (!meta || !Number.isSafeInteger(meta.revision)) throw new Error('Versi data tidak valid.');
-  state.theme = meta.theme === 'dark' ? 'dark' : 'light';
+  state.theme = meta.theme === 'light' ? 'light' : 'dark';
   for (const group of groups) state[group] = [];
   const rows = snapshot.docs.filter(d => d.id !== 'meta').map(d => {
     const row = d.data() as Row;
@@ -57,13 +57,17 @@ export async function commitAccount(db: Firestore, uid: string, before: Account,
     if (before.revision) {
       for (const item of before.state[group]) old.set(item.id, item);
     }
+    const walletOrderChanged = group === 'wallets' && (
+      next.wallets.length !== before.state.wallets.length ||
+      next.wallets.some((wallet, index) => wallet.id !== before.state.wallets[index]?.id)
+    );
     const seen = new Set<string>();
     for (const [index, item] of next[group].entries()) {
       if (!item || typeof item.id !== 'string' || !item.id || seen.has(item.id)) {
         throw new Error('ID catatan tidak valid atau duplikat.');
       }
       seen.add(item.id);
-      if (old.get(item.id) !== item) {
+      if (walletOrderChanged || old.get(item.id) !== item) {
         // New transactions and tracker entries are prepended in the UI.
         const newestFirst = group === 'transactions' || group === 'dailyExpenses' || group === 'jajanItems';
         const position = newestFirst && 'createdAt' in item ? -item.createdAt : index;

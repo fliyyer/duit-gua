@@ -224,11 +224,13 @@ input:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 3px hsl(var(--pr
 .direction { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); background: hsl(var(--muted)); padding: 4px; border-radius: 15px; }
 .direction button { display: flex; align-items: center; justify-content: center; border-radius: 12px; gap: .35rem; font-size: .8rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
 .direction button[aria-pressed=true] { background: hsl(var(--card)); color: var(--entry-color); box-shadow: 0 2px 5px #0b291812; }
-.entry-amount { display: flex; align-items: center; gap: .65rem; border-bottom: 1px solid hsl(var(--border)); padding-bottom: .35rem; color: var(--entry-color); }
+.entry-amount { display: flex; align-items: center; gap: .65rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; padding: .3rem .75rem; cursor: text; color: var(--entry-color); }
 .entry-amount:focus-within { border-color: currentColor; }
-.entry-amount label { font-size: 1.35rem; font-weight: 700; }
-.entry-form .entry-amount input { flex: 1; font-weight: 800; font-size: clamp(1.4rem, 7vw, 1.9rem); letter-spacing: -.035em; background: transparent; box-shadow: none; outline: none; }
+.entry-amount > span { font-size: 1.35rem; font-weight: 700; }
+.entry-form .entry-amount input { min-width: 0; flex: 1; font-weight: 800; font-size: clamp(1.4rem, 7vw, 1.9rem); letter-spacing: -.035em; background: transparent; box-shadow: none; outline: none; }
 .entry-amount button { display: grid; place-items: center; width: 44px; color: hsl(var(--muted-foreground)); }
+.category-options button { position: relative; }
+.category-check { position: absolute; top: .25rem; right: .25rem; border-radius: 50%; padding: 2px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 .amount-presets { margin-top: .6rem; }
 .amount-presets button { border-radius: 12px; color: hsl(var(--primary)); background: hsl(var(--primary)/.075); font-size: .8rem; font-weight: 700; }
 .amount-presets button:hover { background: hsl(var(--accent)); }

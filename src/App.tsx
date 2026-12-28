@@ -292,6 +292,17 @@ function FinanceApp({ uid }: { uid: string }) {
 
   };
 
+  const moveWallet = (id: string, targetId: string) => {
+    setState(prev => {
+      const from = prev.wallets.findIndex(wallet => wallet.id === id);
+      const to = prev.wallets.findIndex(wallet => wallet.id === targetId);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const wallets = [...prev.wallets];
+      wallets.splice(to, 0, wallets.splice(from, 1)[0]);
+      return { ...prev, wallets };
+    });
+  };
+
   const handleDeleteWallet = (id: string) => {
     if (state.wallets.length <= 1) {
       showToast('Minimal harus ada 1 dompet aktif.', 'error');
@@ -596,6 +607,7 @@ function FinanceApp({ uid }: { uid: string }) {
           )}
           {currentTab === 'dashboard' && (
             <DashboardView
+              onMoveWallet={moveWallet}
               onSelectMonth={setSelectedMonth}
               state={state}
               onSelectTab={setCurrentTab}
@@ -673,6 +685,7 @@ function FinanceApp({ uid }: { uid: string }) {
 
           {currentTab === 'wallets' && (
             <WalletsView
+              onMoveWallet={moveWallet}
               state={state}
               onOpenAddWallet={() => {
                 setEditingWallet(null);

@@ -31,11 +31,14 @@ export function WalletIcon({ wallet, size = 38 }: {
 }
 
 export function WalletLabel({ wallet, balance = true }: { wallet: Wallet; balance?: boolean }) {
+  const provider = walletProvider(wallet);
+  const name = provider && !wallet.name.toLowerCase().includes(provider.name.toLowerCase())
+    ? provider.name + ' · ' + wallet.name : wallet.name;
   return <span className="wallet-label">
     <WalletIcon wallet={wallet} size={30} />
     <span className="min-w-0 text-left">
-      <span className="block truncate font-semibold">{wallet.name}</span>
-      {balance && <span className="block text-[11px] text-muted-foreground tabular-nums">{formatRupiah(wallet.balance)}</span>}
+      <span className="block truncate font-semibold">{name}</span>
+      {balance && <span className="block text-[11px] text-muted-foreground tabular-nums">Saldo {formatRupiah(wallet.balance)}</span>}
     </span>
   </span>;
 }

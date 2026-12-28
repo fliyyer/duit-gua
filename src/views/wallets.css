@@ -67,10 +67,10 @@
 .pass-header > span.min-w-0 { flex: 1; }
 .pass-header .wallet-symbol { background: #ffffffed !important; }
 .pass-header > svg { flex: none; transition: transform .25s; }
-.pass-header[aria-expanded=true] > svg { transform: rotate(180deg); }
+.pass-header[data-expanded=true] > svg { transform: rotate(180deg); }
 .wallet-pass button:focus-visible { outline-color: white; outline-offset: -2px; border-radius: 10px; }
 .pass-name { display: block; font-size: .96rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.pass-header[aria-expanded=false] .pass-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pass-header[data-expanded=false] .pass-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pass-type { display: block; color: #ffffffe0; font-size: .74rem; }
 .pass-mini { display: block; font-weight: 600; font-size: .81rem; }
 .pass-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
@@ -121,3 +121,15 @@
 .compact-stack .pass-balance strong { font-size: 1.4rem; }
 .compact-stack .pass-actions { padding-block: .75rem; }
 .compact-stack .pass-actions strong { font-size: .72rem; }
+
+.pass-toggle[data-sortable=true] { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.wallet-pass[data-dragging=true] { z-index: 2; box-shadow: 0 6px 18px #09132660; }
+.wallet-pass[data-dragging=true] .pass-header { cursor: grabbing; }
+.pass-toggle { max-width: 100%; text-align: left; }
+.pass-toggle[data-sortable=true]::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.pass-account { position: relative; z-index: 2; display: inline-flex; vertical-align: middle; margin-left: .25rem; }
+.pass-account button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: white; background: #09132680; }
+.pass-account .copy-error { position: absolute; right: 0; bottom: 0; font-size: .7rem; }
+
+.wallet-sort-mode { display: flex; align-items: center; gap: .35rem; margin: 0 0 .5rem auto; padding: .4rem .55rem; border-radius: .5rem; color: hsl(var(--primary)); font-size: .8rem; font-weight: 600; }
+.wallet-sort-mode[aria-pressed=true] { background: hsl(var(--primary) / .12); }

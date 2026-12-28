@@ -29,7 +29,7 @@ export function clearAllData(): AppState {
     dailyExpenses: [],
     jajanItems: [],
     selectedMonth: currentMonth,
-    theme: 'light',
+    theme: 'dark',
   };
   return blankState;
 }

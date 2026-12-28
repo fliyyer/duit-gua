@@ -1,6 +1,6 @@
 import { effectOnWallet } from '../utils/transactionBalance';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, X } from 'lucide-react';
 import type { Category, Transaction, Wallet } from '../types';
 import { formatRupiah, getTodayString, parseNumberInput } from '../utils/currency';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
@@ -102,8 +102,9 @@ export function TransactionModal({ isOpen, onClose, onSave, categories, wallets,
             <button type="button" aria-pressed={income} onClick={() => setType('income')}><ArrowDownLeft size={18}/>Pemasukan</button>
           </div>
           <div>
-            <div className="entry-amount">
-              <label htmlFor="amount-input">Rp</label>
+            <label htmlFor="amount-input">Nominal</label>
+            <div className="entry-amount" onClick={() => input.current?.focus()}>
+              <span aria-hidden="true">Rp</span>
               <input ref={input} id="amount-input" type="text" inputMode="numeric" placeholder="0"
                 aria-label="Nominal transaksi" aria-invalid={!!error} autoComplete="off"
                 value={amount ? formatRupiah(amount, false) : ''}
@@ -131,11 +132,12 @@ export function TransactionModal({ isOpen, onClose, onSave, categories, wallets,
             </p>}
           </div>
           <fieldset>
-            <legend>{income ? 'Sumber pemasukan' : 'Kategori pengeluaran'}</legend>
+            <legend>{income ? 'Pilih sumber pemasukan' : 'Pilih kategori pengeluaran'}</legend>
             <div className="category-options">
               {categories.filter(c => c.type === type).map(c =>
                 <button type="button" key={c.id} aria-pressed={c.id === categoryId} title={c.name}
                   onClick={() => setChoices({ ...choices, [type]: c.id })}>
+                  {c.id === categoryId && <Check className="category-check" size={14} aria-hidden />}
                   <CategoryIcon id={c.id} size={29} />{labels[c.id] ?? c.name}
                 </button>)}
             </div>
