@@ -1,5 +1,6 @@
+import { deleteTransaction, replaceLinkedTransaction } from './utils/linkedTransactions';
 import { updateBalances } from './utils/transactionBalance';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   AppState,
   Budget,
@@ -33,7 +34,7 @@ import { TransactionsView } from './views/TransactionsView';
 import { BudgetsView } from './views/BudgetsView';
 import { WalletsView } from './views/WalletsView';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { getCurrentMonthString } from './utils/currency';
+import { getCurrentMonthString, getTodayString } from './utils/currency';
 import { useAuth } from './context/AuthContext';
 import { LoadingScreen } from './components/LoadingScreen';
 import { AuthView } from './views/AuthView';
@@ -103,7 +104,11 @@ function FinanceApp({ uid }: { uid: string }) {
   });
 
   // Close stale forms when another device updates the account.
+  const revision = account?.revision;
+  const previousRevision = useRef(revision);
   useEffect(() => {
+    if (previousRevision.current === revision) return;
+    previousRevision.current = revision;
     setIsTxModalOpen(false);
     setEditingTx(null);
     setIsTransferModalOpen(false);
@@ -113,7 +118,7 @@ function FinanceApp({ uid }: { uid: string }) {
     setIsDailyExpenseModalOpen(false);
     setIsJajanModalOpen(false);
     setConfirmDialog(current => ({ ...current, isOpen: false }));
-  }, [account?.revision]);
+  }, [revision]);
 
   // Sync theme to HTML class
   useEffect(() => {
@@ -167,6 +172,20 @@ function FinanceApp({ uid }: { uid: string }) {
     setIsTxModalOpen(true);
   }, []);
 
+  // Consume an installed-app shortcut once, after the first server snapshot.
+  useEffect(() => {
+    if (!account) return;
+    const url = new URL(window.location.href);
+    const action = url.searchParams.get('action');
+    if (action === 'add-tx') openTransaction('expense');
+    else if (action === 'add-jajan') {
+      setEditingJajan(null);
+      setIsJajanModalOpen(true);
+    } else return;
+    url.searchParams.delete('action');
+    window.history.replaceState(window.history.state, '', url);
+  }, [account, openTransaction]);
+
   // Keyboard shortcut: '+' to add transaction when outside inputs
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -203,6 +222,25 @@ function FinanceApp({ uid }: { uid: string }) {
   };
 
   const editTransaction = (tx: Transaction) => {
+    // Edit the source so unit price, quantity, date and wallet stay together.
+    const daily = state.dailyExpenses.find(item => item.transactionId === tx.id);
+    if (daily) {
+      setEditingDailyExpense(daily);
+      setIsDailyExpenseModalOpen(true);
+      return;
+    }
+    const snack = state.jajanItems.find(item => item.transactionId === tx.id);
+    if (snack) {
+      setEditingJajan(snack);
+      setIsJajanModalOpen(true);
+      return;
+    }
+    const plan = state.plans.find(item => item.transactionId === tx.id);
+    if (plan) {
+      setEditingPlan(plan);
+      setIsPlanModalOpen(true);
+      return;
+    }
     setEditingTx(tx);
     if (tx.type === 'transfer') setIsTransferModalOpen(true);
     else setIsTxModalOpen(true);
@@ -216,20 +254,16 @@ function FinanceApp({ uid }: { uid: string }) {
     setConfirmDialog({
       isOpen: true,
       title: 'Hapus Transaksi',
-      description: 'Yakin ingin menghapus catatan transaksi ini? Saldo dompet akan disesuaikan secara otomatis.',
+      description: state.plans.some(plan => plan.transactionId === id)
+        ? 'Hapus transaksi dan kembalikan realisasi rencana ke Rp 0? Target rencana tetap tersimpan.'
+        : tx.sourceTracker
+          ? 'Hapus transaksi beserta catatan hariannya? Saldo dompet akan disesuaikan.'
+          : 'Hapus transaksi ini? Saldo dompet akan disesuaikan.',
       confirmText: 'Ya, Hapus',
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
-        setState((prev) => {
-          return {
-            ...prev,
-            wallets: updateBalances(prev.wallets, tx),
-            transactions: prev.transactions.filter((t) => t.id !== id),
-            dailyExpenses: prev.dailyExpenses.filter((d) => d.transactionId !== id),
-            jajanItems: prev.jajanItems.filter((j) => j.transactionId !== id),
-          };
-        });
+        setState(prev => deleteTransaction(prev, id));
       },
     });
   };
@@ -348,124 +382,23 @@ function FinanceApp({ uid }: { uid: string }) {
   };
 
   const handleSavePlan = (planData: Omit<FinancialPlanItem, 'id'>, existingId?: string) => {
-    setState((prev) => {
-      let updatedWallets = [...prev.wallets];
-      let updatedTxs = [...prev.transactions];
-      let updatedPlans = [...prev.plans];
-
-      const planDate = (() => {
-        const today = new Date().toISOString().slice(0, 10);
-        if (today.startsWith(planData.month)) return today;
-        return `${planData.month}-01`;
-      })();
-
-      if (existingId) {
-        const oldPlan = prev.plans.find((p) => p.id === existingId);
-        if (oldPlan) {
-          if (oldPlan.actualAmount > 0 && oldPlan.walletId) {
-            updatedWallets = updatedWallets.map((w) => {
-              if (w.id === oldPlan.walletId) {
-                const revertAmount = oldPlan.group === 'income' ? -oldPlan.actualAmount : oldPlan.actualAmount;
-                return { ...w, balance: w.balance + revertAmount };
-              }
-              return w;
-            });
-          }
-
-          let finalTxId = oldPlan.transactionId;
-          if (planData.actualAmount > 0 && planData.walletId) {
-            updatedWallets = updatedWallets.map((w) => {
-              if (w.id === planData.walletId) {
-                const applyAmount = planData.group === 'income' ? planData.actualAmount : -planData.actualAmount;
-                return { ...w, balance: w.balance + applyAmount };
-              }
-              return w;
-            });
-
-            if (oldPlan.transactionId && updatedTxs.some((t) => t.id === oldPlan.transactionId)) {
-              updatedTxs = updatedTxs.map((t) =>
-                t.id === oldPlan.transactionId
-                  ? {
-                      ...t,
-                      type: planData.group === 'income' ? 'income' : 'expense',
-                      amount: planData.actualAmount,
-                      walletId: planData.walletId!,
-                      categoryId: getPlanCategory(planData.group, planData.incomeType),
-                      note: `[Rencana] ${planData.title}`,
-                    }
-                  : t
-              );
-            } else {
-              const newTxId = 'tx-plan-' + Date.now();
-              finalTxId = newTxId;
-              updatedTxs = [
-                {
-                  id: newTxId,
-                  type: planData.group === 'income' ? 'income' : 'expense',
-                  amount: planData.actualAmount,
-                  walletId: planData.walletId,
-                  categoryId: getPlanCategory(planData.group, planData.incomeType),
-                  date: planDate,
-                  note: `[Rencana] ${planData.title}`,
-                  createdAt: Date.now(),
-                },
-                ...updatedTxs,
-              ];
-            }
-          } else if (oldPlan.transactionId) {
-            updatedTxs = updatedTxs.filter((t) => t.id !== oldPlan.transactionId);
-            finalTxId = undefined;
-          }
-
-          updatedPlans = updatedPlans.map((p) =>
-            p.id === existingId ? { ...p, ...planData, transactionId: finalTxId } : p
-          );
-        }
-      } else {
-        const newPlanId = 'plan-' + Date.now();
-        let newTxId: string | undefined = undefined;
-
-        if (planData.actualAmount > 0 && planData.walletId) {
-          updatedWallets = updatedWallets.map((w) => {
-            if (w.id === planData.walletId) {
-              const applyAmount = planData.group === 'income' ? planData.actualAmount : -planData.actualAmount;
-              return { ...w, balance: w.balance + applyAmount };
-            }
-            return w;
-          });
-
-          newTxId = 'tx-plan-' + Date.now();
-          updatedTxs = [
-            {
-              id: newTxId,
-              type: planData.group === 'income' ? 'income' : 'expense',
-              amount: planData.actualAmount,
-              walletId: planData.walletId,
-              categoryId: getPlanCategory(planData.group, planData.incomeType),
-              date: planDate,
-              note: `[Rencana] ${planData.title}`,
-              createdAt: Date.now(),
-            },
-            ...updatedTxs,
-          ];
-        }
-
-        updatedPlans = [
-          ...updatedPlans,
-          {
-            ...planData,
-            id: newPlanId,
-            transactionId: newTxId,
-          },
-        ];
-      }
-
-      return {
-        ...prev,
-        plans: updatedPlans,
-        wallets: updatedWallets,
-        transactions: updatedTxs,
-      };
+    setState(prev => {
+      const old = prev.plans.find(plan => plan.id === existingId);
+      if (existingId && !old) return prev;
+      const today = getTodayString();
+      const originalDate = prev.transactions.find(tx => tx.id === old?.transactionId)?.date ?? today;
+      const { transactions, wallets, transactionId } = replaceLinkedTransaction(prev, old?.transactionId,
+        planData.actualAmount > 0 && planData.walletId ? {
+          type: planData.group === 'income' ? 'income' : 'expense',
+          amount: planData.actualAmount,
+          walletId: planData.walletId,
+          categoryId: getPlanCategory(planData.group, planData.incomeType),
+          date: originalDate.startsWith(planData.month) ? originalDate : planData.month + '-01',
+          note: `[Rencana] ${planData.title}`,
+        } : undefined);
+      const plan = { ...old, ...planData, id: old?.id ?? 'plan-' + Date.now(), transactionId };
+      const plans = old ? prev.plans.map(p => p === old ? plan : p) : [...prev.plans, plan];
+      return { ...prev, wallets, transactions, plans };
     });
   };
 
@@ -482,26 +415,11 @@ function FinanceApp({ uid }: { uid: string }) {
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
-        setState((prev) => {
-          let updatedWallets = [...prev.wallets];
-          if (plan.actualAmount > 0 && plan.walletId) {
-            updatedWallets = updatedWallets.map((w) => {
-              if (w.id === plan.walletId) {
-                const revertAmount = plan.group === 'income' ? -plan.actualAmount : plan.actualAmount;
-                return { ...w, balance: w.balance + revertAmount };
-              }
-              return w;
-            });
-          }
-
-          return {
-            ...prev,
-            wallets: updatedWallets,
-            plans: prev.plans.filter((p) => p.id !== id),
-            transactions: plan.transactionId
-              ? prev.transactions.filter((t) => t.id !== plan.transactionId)
-              : prev.transactions,
-          };
+        setState(prev => {
+          const current = prev.plans.find(row => row.id === id);
+          if (!current) return prev;
+          const { transactions, wallets } = replaceLinkedTransaction(prev, current.transactionId);
+          return { ...prev, wallets, transactions, plans: prev.plans.filter(row => row !== current) };
         });
       },
     });
@@ -513,78 +431,20 @@ function FinanceApp({ uid }: { uid: string }) {
     existingId?: string
   ) => {
     const totalAmount = data.quantity * data.price;
-    setState((prev) => {
-      let updatedDaily = [...prev.dailyExpenses];
-      let updatedWallets = [...prev.wallets];
-      let updatedTxs = [...prev.transactions];
-
-      if (existingId) {
-        const oldItem = prev.dailyExpenses.find((d) => d.id === existingId);
-        if (oldItem) {
-          // Revert old transaction effect
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === oldItem.walletId ? { ...w, balance: w.balance + oldItem.total } : w
-          );
-          // Apply new effect
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === data.walletId ? { ...w, balance: w.balance - totalAmount } : w
-          );
-          // Update linked transaction
-          if (oldItem.transactionId) {
-            updatedTxs = updatedTxs.map((t) =>
-              t.id === oldItem.transactionId
-                ? {
-                    ...t,
-                    amount: totalAmount,
-                    walletId: data.walletId,
-                    date: data.date,
-                    note: `${data.title} (${data.quantity}x @ Rp ${data.price})`,
-                  }
-                : t
-            );
-          }
-        }
-
-        updatedDaily = updatedDaily.map((d) =>
-          d.id === existingId
-            ? { ...d, ...data, total: totalAmount }
-            : d
-        );
-      } else {
-        const txId = 'tx-de-' + Date.now();
-        const newTx: Transaction = {
-          id: txId,
-          type: 'expense',
-          amount: totalAmount,
-          walletId: data.walletId,
-          date: data.date,
-          note: `${data.title} (${data.quantity}x @ Rp ${data.price})`,
-          createdAt: Date.now(),
-          sourceTracker: 'daily_expense',
-        };
-
-        const newItem: DailyExpenseItem = {
-          ...data,
-          id: 'de-' + Date.now(),
-          total: totalAmount,
-          transactionId: txId,
-          createdAt: Date.now(),
-        };
-
-        updatedWallets = updatedWallets.map((w) =>
-          w.id === data.walletId ? { ...w, balance: w.balance - totalAmount } : w
-        );
-
-        updatedDaily = [newItem, ...updatedDaily];
-        updatedTxs = [newTx, ...updatedTxs];
-      }
-
-      return {
-        ...prev,
-        dailyExpenses: updatedDaily,
-        wallets: updatedWallets,
-        transactions: updatedTxs,
+    setState(prev => {
+      const old = prev.dailyExpenses.find(item => item.id === existingId);
+      if (existingId && !old) return prev;
+      const { transactions, wallets, transactionId } = replaceLinkedTransaction(prev, old?.transactionId, {
+        type: 'expense', sourceTracker: 'daily_expense',
+        amount: totalAmount, walletId: data.walletId, date: data.date,
+        note: data.title,
+      });
+      const item = {
+        ...old, ...data, total: totalAmount, transactionId,
+        id: old?.id ?? 'de-' + Date.now(), createdAt: old?.createdAt ?? Date.now(),
       };
+      const dailyExpenses = old ? prev.dailyExpenses.map(row => row === old ? item : row) : [item, ...prev.dailyExpenses];
+      return { ...prev, transactions, wallets, dailyExpenses };
     });
   };
 
@@ -600,17 +460,11 @@ function FinanceApp({ uid }: { uid: string }) {
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
-        setState((prev) => {
-          const updatedWallets = prev.wallets.map((w) =>
-            w.id === item.walletId ? { ...w, balance: w.balance + item.total } : w
-          );
-
-          return {
-            ...prev,
-            wallets: updatedWallets,
-            dailyExpenses: prev.dailyExpenses.filter((d) => d.id !== id),
-            transactions: prev.transactions.filter((t) => t.id !== item.transactionId),
-          };
+        setState(prev => {
+          const current = prev.dailyExpenses.find(row => row.id === id);
+          if (!current) return prev;
+          const { transactions, wallets } = replaceLinkedTransaction(prev, current.transactionId);
+          return { ...prev, wallets, transactions, dailyExpenses: prev.dailyExpenses.filter(row => row !== current) };
         });
       },
     });
@@ -621,75 +475,20 @@ function FinanceApp({ uid }: { uid: string }) {
     data: Omit<JajanItem, 'id' | 'createdAt'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      let updatedJajan = [...prev.jajanItems];
-      let updatedWallets = [...prev.wallets];
-      let updatedTxs = [...prev.transactions];
-
-      if (existingId) {
-        const oldItem = prev.jajanItems.find((j) => j.id === existingId);
-        if (oldItem) {
-          // Revert old effect
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === oldItem.walletId ? { ...w, balance: w.balance + oldItem.amount } : w
-          );
-          // Apply new effect
-          updatedWallets = updatedWallets.map((w) =>
-            w.id === data.walletId ? { ...w, balance: w.balance - data.amount } : w
-          );
-          // Update linked transaction
-          if (oldItem.transactionId) {
-            updatedTxs = updatedTxs.map((t) =>
-              t.id === oldItem.transactionId
-                ? {
-                    ...t,
-                    amount: data.amount,
-                    walletId: data.walletId,
-                    date: data.date,
-                    note: `Jajan: ${data.title}${data.note ? ` (${data.note})` : ''}`,
-                  }
-                : t
-            );
-          }
-        }
-
-        updatedJajan = updatedJajan.map((j) =>
-          j.id === existingId ? { ...j, ...data } : j
-        );
-      } else {
-        const txId = 'tx-jj-' + Date.now();
-        const newTx: Transaction = {
-          id: txId,
-          type: 'expense',
-          amount: data.amount,
-          walletId: data.walletId,
-          date: data.date,
-          note: `Jajan: ${data.title}${data.note ? ` (${data.note})` : ''}`,
-          createdAt: Date.now(),
-          sourceTracker: 'jajan',
-        };
-
-        const newItem: JajanItem = {
-          ...data,
-          id: 'jj-' + Date.now(),
-          transactionId: txId,
-          createdAt: Date.now(),
-        };
-
-        updatedWallets = updatedWallets.map((w) =>
-          w.id === data.walletId ? { ...w, balance: w.balance - data.amount } : w
-        );
-
-        updatedJajan = [newItem, ...updatedJajan];
-        updatedTxs = [newTx, ...updatedTxs];
-      }
-
-      return {
-        ...prev,
-        jajanItems: updatedJajan,
-        wallets: updatedWallets,
-        transactions: updatedTxs,
+    setState(prev => {
+      const old = prev.jajanItems.find(item => item.id === existingId);
+      if (existingId && !old) return prev;
+      const { transactions, wallets, transactionId } = replaceLinkedTransaction(prev, old?.transactionId, {
+        type: 'expense', sourceTracker: 'jajan',
+        amount: data.amount, walletId: data.walletId, date: data.date,
+        note: `Jajan: ${data.title}${data.note ? ` (${data.note})` : ''}`,
+      });
+      const item = {
+        ...old, ...data, transactionId,
+        id: old?.id ?? 'jj-' + Date.now(), createdAt: old?.createdAt ?? Date.now(),
       };
+      const jajanItems = old ? prev.jajanItems.map(row => row === old ? item : row) : [item, ...prev.jajanItems];
+      return { ...prev, transactions, wallets, jajanItems };
     });
   };
 
@@ -705,17 +504,11 @@ function FinanceApp({ uid }: { uid: string }) {
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
-        setState((prev) => {
-          const updatedWallets = prev.wallets.map((w) =>
-            w.id === item.walletId ? { ...w, balance: w.balance + item.amount } : w
-          );
-
-          return {
-            ...prev,
-            wallets: updatedWallets,
-            jajanItems: prev.jajanItems.filter((j) => j.id !== id),
-            transactions: prev.transactions.filter((t) => t.id !== item.transactionId),
-          };
+        setState(prev => {
+          const current = prev.jajanItems.find(row => row.id === id);
+          if (!current) return prev;
+          const { transactions, wallets } = replaceLinkedTransaction(prev, current.transactionId);
+          return { ...prev, wallets, transactions, jajanItems: prev.jajanItems.filter(row => row !== current) };
         });
       },
     });
@@ -966,7 +759,7 @@ function FinanceApp({ uid }: { uid: string }) {
         onSave={handleSavePlan}
         editItem={editingPlan}
         defaultGroup={defaultPlanGroup}
-        month={state.selectedMonth || getCurrentMonthString()}
+        month={editingPlan?.month ?? (state.selectedMonth || getCurrentMonthString())}
         wallets={state.wallets}
       />
 
@@ -995,6 +788,7 @@ function FinanceApp({ uid }: { uid: string }) {
       />
 
       <SettingsModal
+        key={account.revision}
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         state={state}

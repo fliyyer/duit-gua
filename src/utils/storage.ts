@@ -16,34 +16,7 @@ export function exportDataAsJSON(state: AppState): void {
   downloadAnchor.remove();
 }
 
-export function importDataFromJSON(jsonText: string): AppState | null {
-  try {
-    const parsed = JSON.parse(jsonText);
-    if (!parsed || typeof parsed !== 'object') return null;
-
-    if (!Array.isArray(parsed.wallets) || !Array.isArray(parsed.transactions)) {
-      return null;
-    }
-
-    const currentMonth = getCurrentMonthString();
-    const state: AppState = {
-      wallets: parsed.wallets,
-      categories: Array.isArray(parsed.categories) ? parsed.categories : DEFAULT_CATEGORIES,
-      transactions: parsed.transactions,
-      budgets: Array.isArray(parsed.budgets) ? parsed.budgets : [],
-      plans: Array.isArray(parsed.plans) ? parsed.plans : [],
-      dailyExpenses: Array.isArray(parsed.dailyExpenses) ? parsed.dailyExpenses : [],
-      jajanItems: Array.isArray(parsed.jajanItems) ? parsed.jajanItems : [],
-      selectedMonth: parsed.selectedMonth || currentMonth,
-      theme: parsed.theme === 'dark' ? 'dark' : 'light',
-    };
-
-    return state;
-  } catch (err) {
-    console.error('Gagal import data:', err);
-    return null;
-  }
-}
+export { importDataFromJSON } from './backup';
 
 export function clearAllData(): AppState {
   const currentMonth = getCurrentMonthString();

@@ -18,7 +18,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   state: AppState;
-  onUpdateState: (newState: AppState) => void;
+  onUpdateState: (newState: AppState) => Promise<boolean>;
   onToggleTheme: () => void;
   onShowToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -34,6 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { user, logout } = useAuth();
   const { isInstalled, installApp } = usePwaInstall();
   const [showIosTip, setShowIosTip] = useState(false);
+  const [backupError, setBackupError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleInstallApp = async () => {
@@ -72,22 +73,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      const imported = importDataFromJSON(content);
-      if (imported) {
-        onUpdateState(imported);
-        onClose();
-      } else {
-        onShowToast('Format file JSON tidak sesuai atau rusak.', 'error');
-      }
-    };
-    reader.onerror = () => {
-      onShowToast('Gagal membaca file cadangan.', 'error');
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    setBackupError('');
+    file.text().then(content => {
+      const imported = importDataFromJSON(content);
+      if (!imported) {
+        setBackupError('Cadangan tidak lengkap atau tidak konsisten. Data saat ini tetap tersimpan.');
+        return;
+      }
+      setConfirmDialog({
+        isOpen: true,
+        title: 'Ganti data keuangan akun ini?',
+        description: `Cadangan berisi ${imported.wallets.length} dompet dan ${imported.transactions.length} transaksi. Semua data keuangan saat ini di seluruh perangkat akan diganti. Tindakan ini tidak dapat dibatalkan.`,
+        confirmText: 'Ganti data',
+        cancelText: 'Batal',
+        variant: 'destructive',
+        onConfirm: async () => {
+          if (await onUpdateState(imported)) onClose();
+          else setBackupError('Pemulihan gagal. Periksa koneksi dan data terbaru sebelum mencoba lagi.');
+        },
+      });
+    }).catch(() => setBackupError('Gagal membaca file cadangan.'));
   };
 
   const handleClearAll = () => {
@@ -243,6 +249,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Memulihkan cadangan akan mengganti data keuangan akun ini di semua perangkat.
             </p>
 
+            {backupError && <p role="alert" className="text-xs text-destructive">{backupError}</p>}
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 onClick={handleExport}
@@ -304,7 +311,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Info App */}
           <div className="pt-1 text-center text-[11px] text-muted-foreground">
-            <p className="font-semibold text-foreground">Finity • v2.0.0</p>
+            <p className="font-semibold text-foreground">Finity • v2.0.1</p>
             <p>Catatan keuangan pribadi</p>
           </div>
         </div>

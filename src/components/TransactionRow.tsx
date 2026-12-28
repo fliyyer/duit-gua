@@ -23,13 +23,14 @@ export function TransactionRow({ state, tx, hidden, onEdit, onDelete }: Props) {
   const title = transfer ? 'Transfer' : category?.name || (income ? 'Pemasukan' : 'Pengeluaran');
   const wallet = walletName(tx.walletId) + (transfer ? ' → ' + walletName(tx.toWalletId) : '');
   const source = state.wallets.find(w => w.id === tx.walletId);
+  const note = hidden ? undefined : tx.note;
   const amount = hidden ? '••••••' : (transfer ? '' : income ? '+' : '−') + formatRupiah(tx.amount);
   return (
     <div>
       <button className="ledger-row" onClick={() => setOpen(true)} aria-haspopup="dialog">
         {transfer ? <Art name="money-with-wings" /> : <CategoryIcon id={tx.categoryId} />}
         <span className="min-w-0">
-          <strong className="block truncate">{tx.note || title}</strong>
+          <strong className="block truncate">{note || title}</strong>
           <span className="block truncate text-muted-foreground text-xs">{formatDateIndo(tx.date, true)} · {wallet}</span>
         </span>
         <strong className={transfer ? '' : income ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>{amount}</strong>
@@ -42,7 +43,7 @@ export function TransactionRow({ state, tx, hidden, onEdit, onDelete }: Props) {
             <p className="font-bold text-2xl">{amount}</p>
             <p className="flex items-center gap-2">{source && <WalletIcon wallet={source} size={30} />}{wallet}</p>
             <p className="text-muted-foreground">{formatDateIndo(tx.date)}</p>
-            {tx.note && <p>{tx.note}</p>}
+            {note && <p>{note}</p>}
           </div>
           <div className="flex gap-3">
             <Button className="flex-1 gap-2" variant="outline" onClick={() => { setOpen(false); onDelete(tx.id); }}>

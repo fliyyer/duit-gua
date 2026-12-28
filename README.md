@@ -2,7 +2,7 @@
   <img src="public/pwa-192x192.png" width="96" height="96" alt="Logo Finity" style="border-radius: 20px;" />
 </p>
 
-<h1 align="center">Finity (v2.0.0)</h1>
+<h1 align="center">Finity (v2.0.1)</h1>
 
 <p align="center">
   <strong>Catatan keuangan pribadi</strong><br />
