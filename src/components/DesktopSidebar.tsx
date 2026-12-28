@@ -175,7 +175,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                   {user.displayName || 'Pengguna'}
                 </p>
                 <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">
-                  {user.isGuest ? 'Mode Tamu (Lokal)' : user.email}
+                  {user.email}
                 </p>
               </div>
             </div>

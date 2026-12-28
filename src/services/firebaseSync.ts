@@ -1,136 +1,90 @@
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { ref, get, set } from 'firebase/database';
-import { firestoreDb, realtimeDb } from '../lib/firebase';
-import { AppState } from '../types';
+import {
+  collection, doc, onSnapshot, runTransaction, serverTimestamp,
+  type Firestore, type QuerySnapshot,
+} from 'firebase/firestore';
+import type { AppState } from '../types';
+import { clearAllData } from '../utils/storage';
 
-/**
- * Deep-clean undefined fields before saving to Firebase.
- * Firestore throws an error if any property in an object is `undefined`.
- */
-export const sanitizeForCloud = <T>(obj: T): T => {
-  return JSON.parse(JSON.stringify(obj));
-};
+const groups = ['wallets', 'categories', 'transactions', 'budgets', 'plans', 'dailyExpenses', 'jajanItems'] as const;
+type Group = typeof groups[number];
+type Item = AppState[Group][number];
+type Row = { group: Group; item: Item; position: number };
+export type Account = { state: AppState; revision: number };
 
-/**
- * Fetch financial state for a given user from Firebase Cloud (Firestore or Realtime Database)
- */
-export const fetchUserFinancialState = async (uid: string): Promise<AppState | null> => {
-  if (!uid || uid === 'guest_user') return null;
+const key = (group: Group, id: string) => group + '-' + encodeURIComponent(id);
 
-  // 1. Try Firestore first
-  if (firestoreDb) {
-    try {
-      const userDocRef = doc(firestoreDb, 'users', uid);
-      const snapshot = await getDoc(userDocRef);
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        if (data && data.state) {
-          return data.state as AppState;
-        }
+// A single query delivers the balance and its related transactions together.
+function decode(snapshot: QuerySnapshot): Account {
+  const state = clearAllData();
+  if (snapshot.empty) return { state, revision: 0 };
+  const meta = snapshot.docs.find(d => d.id === 'meta')?.data();
+  if (!meta || !Number.isSafeInteger(meta.revision)) throw new Error('Versi data tidak valid.');
+  state.theme = meta.theme === 'dark' ? 'dark' : 'light';
+  for (const group of groups) state[group] = [];
+  const rows = snapshot.docs.filter(d => d.id !== 'meta').map(d => {
+    const row = d.data() as Row;
+    if (!groups.includes(row.group) || !row.item?.id || key(row.group, row.item.id) !== d.id) {
+      throw new Error('Dokumen keuangan tidak valid.');
+    }
+    return row;
+  });
+  for (const row of rows.sort((a, b) => a.position - b.position)) {
+    (state[row.group] as Item[]).push(row.item);
+  }
+  return { state, revision: meta.revision };
+}
+
+export function subscribeAccount(db: Firestore, uid: string,
+  receive: (account: Account | null) => void, fail: (error: Error) => void) {
+  return onSnapshot(collection(db, 'users', uid, 'finance'), { includeMetadataChanges: true },
+    snapshot => {
+      if (snapshot.metadata.fromCache) return receive(null);
+      if (snapshot.metadata.hasPendingWrites) return;
+      try {
+        receive(decode(snapshot));
+      } catch (error) {
+        fail(error as Error);
       }
-    } catch (err) {
-      console.warn('Firestore fetch failed, checking fallback...', err);
-    }
-  }
+    }, fail);
+}
 
-  // 2. Fallback to Realtime Database
-  if (realtimeDb) {
-    try {
-      const dbRef = ref(realtimeDb, `users/${uid}/state`);
-      const snapshot = await get(dbRef);
-      if (snapshot.exists()) {
-        return snapshot.val() as AppState;
+export async function commitAccount(db: Firestore, uid: string, before: Account, next: AppState) {
+  const records = collection(db, 'users', uid, 'finance');
+  const meta = doc(records, 'meta');
+  const writes = new Map<string, Row | null>();
+  for (const group of groups) {
+    const old = new Map<string, Item>();
+    if (before.revision) {
+      for (const item of before.state[group]) old.set(item.id, item);
+    }
+    const seen = new Set<string>();
+    for (const [index, item] of next[group].entries()) {
+      if (!item || typeof item.id !== 'string' || !item.id || seen.has(item.id)) {
+        throw new Error('ID catatan tidak valid atau duplikat.');
       }
-    } catch (_err) {
-      // Ignored
-    }
-  }
-
-  return null;
-};
-
-/**
- * Listen to real-time changes from Firestore for instant cross-device/browser synchronization
- */
-export const subscribeUserFinancialState = (
-  uid: string,
-  onUpdate: (state: AppState) => void,
-  onError?: (err: any) => void
-): (() => void) => {
-  if (!uid || uid === 'guest_user' || !firestoreDb) {
-    return () => {};
-  }
-
-  try {
-    const userDocRef = doc(firestoreDb, 'users', uid);
-    return onSnapshot(
-      userDocRef,
-      (snapshot) => {
-        // Skip local pending writes to avoid feedback loops
-        if (snapshot.metadata.hasPendingWrites) {
-          return;
-        }
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          if (data && data.state) {
-            onUpdate(data.state as AppState);
-          }
-        }
-      },
-      (err) => {
-        console.warn('Real-time sync subscription error:', err);
-        if (onError) onError(err);
+      seen.add(item.id);
+      if (old.get(item.id) !== item) {
+        // New transactions and tracker entries are prepended in the UI.
+        const newestFirst = group === 'transactions' || group === 'dailyExpenses' || group === 'jajanItems';
+        const position = newestFirst && 'createdAt' in item ? -item.createdAt : index;
+        writes.set(key(group, item.id), { group, item, position });
       }
-    );
-  } catch (err) {
-    console.error('Failed to attach real-time listener:', err);
-    return () => {};
-  }
-};
-
-/**
- * Save financial state for a given user to Firebase Cloud
- */
-export const saveUserFinancialState = async (uid: string, state: AppState): Promise<boolean> => {
-  if (!uid || uid === 'guest_user') return false;
-
-  const sanitized = sanitizeForCloud(state);
-  let saved = false;
-
-  // 1. Try Firestore
-  if (firestoreDb) {
-    try {
-      const userDocRef = doc(firestoreDb, 'users', uid);
-      await setDoc(userDocRef, {
-        state: sanitized,
-        updatedAt: new Date().toISOString(),
-      }, { merge: true });
-      saved = true;
-    } catch (err) {
-      console.error('Firestore save error:', err);
+      old.delete(item.id);
     }
+    for (const id of old.keys()) writes.set(key(group, id), null);
   }
 
-  // 2. Try Realtime Database (with timeout guard)
-  if (!saved && realtimeDb) {
-    try {
-      const dbRef = ref(realtimeDb, `users/${uid}/state`);
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('RTDB timeout')), 3000)
-      );
-      await Promise.race([
-        set(dbRef, {
-          ...sanitized,
-          _updatedAt: new Date().toISOString(),
-        }),
-        timeoutPromise,
-      ]);
-      saved = true;
-    } catch (_err) {
-      // Ignored
+  await runTransaction(db, async transaction => {
+    const current = await transaction.get(meta);
+    const revision = current.exists() ? current.get('revision') : 0;
+    if (revision !== before.revision) {
+      throw new Error('Data berubah di perangkat lain. Periksa data terbaru lalu ulangi.');
     }
-  }
-
-  return saved;
-};
-
+    for (const [id, row] of writes) {
+      const ref = doc(records, id);
+      if (row) transaction.set(ref, JSON.parse(JSON.stringify(row)));
+      else transaction.delete(ref);
+    }
+    transaction.set(meta, { revision: revision + 1, theme: next.theme, updatedAt: serverTimestamp() });
+  });
+}

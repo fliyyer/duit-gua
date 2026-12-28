@@ -21,8 +21,6 @@ interface SettingsModalProps {
   onUpdateState: (newState: AppState) => void;
   onToggleTheme: () => void;
   onShowToast: (message: string, type?: 'success' | 'error' | 'info') => void;
-  syncStatus?: 'idle' | 'syncing' | 'synced' | 'error';
-  onManualSync?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -32,8 +30,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdateState,
   onToggleTheme,
   onShowToast,
-  syncStatus = 'idle',
-  onManualSync,
 }) => {
   const { user, logout } = useAuth();
   const { isInstalled, installApp } = usePwaInstall();
@@ -82,7 +78,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const imported = importDataFromJSON(content);
       if (imported) {
         onUpdateState(imported);
-        onShowToast('Data berhasil dipulihkan dari file backup.', 'success');
         onClose();
       } else {
         onShowToast('Format file JSON tidak sesuai atau rusak.', 'error');
@@ -99,14 +94,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setConfirmDialog({
       isOpen: true,
       title: 'Kosongkan Semua Data',
-      description: 'Yakin ingin mengosongkan semua transaksi dan data dompet? Tindakan ini permanen dan tidak dapat dibatalkan.',
+      description: 'Hapus seluruh data keuangan akun ini di semua perangkat? Tindakan ini permanen dan tidak dapat dibatalkan.',
       confirmText: 'Ya, Kosongkan',
       cancelText: 'Batal',
       variant: 'destructive',
       onConfirm: () => {
         const cleared = clearAllData();
         onUpdateState({ ...cleared, theme: state.theme });
-        onShowToast('Semua data berhasil dibersihkan.', 'info');
         onClose();
       },
     });
@@ -142,7 +136,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {user.displayName || 'Pengguna'}
                       </p>
                       <p className="text-[11px] text-muted-foreground truncate">
-                        {user.isGuest ? 'Mode Tamu (Lokal)' : user.email}
+                        {user.email}
                       </p>
                     </div>
                   </div>
@@ -160,31 +154,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </Button>
                 </div>
 
-                {user.isGuest ? (
-                  <div className="pt-2 border-t border-border/60">
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold leading-relaxed">
-                      💡 Mode Tamu hanya tersimpan di browser ini. Masuk dengan Google atau Email agar data otomatis tersinkron saat berpindah browser & perangkat.
-                    </p>
-                  </div>
-                ) : onManualSync ? (
-                  <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className={`w-2 h-2 rounded-full ${
-                        syncStatus === 'syncing' ? 'bg-amber-500 animate-ping' : syncStatus === 'synced' ? 'bg-emerald-500' : 'bg-muted-foreground'
-                      }`} />
-                      <span>{syncStatus === 'syncing' ? 'Menyimpan...' : syncStatus === 'synced' ? 'Cloud Terkoneksi' : 'Firebase Ready'}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={onManualSync}
-                      disabled={syncStatus === 'syncing'}
-                      className="px-2.5 py-1 text-[11px] font-bold rounded-lg border-2 border-border bg-card hover:bg-accent flex items-center gap-1.5 shadow-brutal-xs disabled:opacity-50"
-                    >
-                      <Icon name="refresh" className={`w-3 h-3 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
-                      <span>Cadangkan Sekarang</span>
-                    </button>
-                  </div>
-                ) : null}
+                <p className="text-xs font-bold text-emerald-600">Terhubung ke Firestore</p>
+
               </div>
             </div>
           )}
@@ -266,10 +237,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Backup & Restore */}
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-foreground">
-              Cadangan & Pulihkan (Offline-First)
+              Cadangan & Pulihkan
             </span>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Seluruh catatan Anda disimpan langsung di browser perangkat Anda. Gunakan tombol di bawah untuk mengekspor atau memulihkan data keuangan Anda sewaktu-waktu.
+              Data tersinkron otomatis di semua perangkat. Memulihkan file akan mengganti data akun ini di semua perangkat.
             </p>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -326,7 +297,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="w-full gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 border-2 border-destructive/30 shadow-brutal-xs font-bold"
               >
                 <Icon name="trash" className="w-4 h-4" />
-                <span>Kosongkan Semua Transaksi</span>
+                <span>Kosongkan Semua Data Keuangan</span>
               </Button>
             </div>
           </div>

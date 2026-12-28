@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   AppState,
   Budget,
@@ -11,7 +11,7 @@ import {
   Transaction,
   Wallet,
 } from './types';
-import { getInitialState, saveState, clearAllData } from './utils/storage';
+import { clearAllData } from './utils/storage';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { DesktopSidebar } from './components/DesktopSidebar';
@@ -34,17 +34,23 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { getCurrentMonthString } from './utils/currency';
 import { useAuth } from './context/AuthContext';
 import { AuthView } from './views/AuthView';
-import { Icon } from './components/Icon';
-import { fetchUserFinancialState, saveUserFinancialState, subscribeUserFinancialState } from './services/firebaseSync';
+import { useAccount } from './hooks/useAccount';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 
 export const App: React.FC = () => {
-  const { user, loading, logout } = useAuth();
-  const [state, setState] = useState<AppState>(() => getInitialState());
+  const { user, loading } = useAuth();
+  if (loading) return <p className="p-6">Memuat Duit Gua...</p>;
+  if (!user) return <AuthView />;
+  return <FinanceApp key={user.uid} uid={user.uid} />;
+};
+
+function FinanceApp({ uid }: { uid: string }) {
+  const { user, logout } = useAuth();
+  const { account, saving, save, error, retry } = useAccount(uid);
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthString);
+  const state = { ...(account?.state ?? clearAllData()), selectedMonth };
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
-
   // Modals state
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -85,120 +91,17 @@ export const App: React.FC = () => {
     onConfirm: () => {},
   });
 
-  // Sync to localStorage
+  // Close stale forms when another device updates the account.
   useEffect(() => {
-    saveState(state);
-  }, [state]);
-
-  const isHydratedRef = useRef(false);
-  const lastSavedStateRef = useRef<AppState | null>(null);
-
-  // Initial cloud hydration and real-time subscription across browsers
-  useEffect(() => {
-    if (user && !user.isGuest) {
-      let isCancelled = false;
-
-      // 1. Initial fetch from cloud
-      fetchUserFinancialState(user.uid)
-        .then((cloudData) => {
-          if (isCancelled) return;
-          if (cloudData) {
-            // Auto clean legacy sample data if present
-            const hasLegacySample =
-              (Array.isArray(cloudData.transactions) &&
-                cloudData.transactions.some((t: any) => t.id === 'tx-1' || t.id === 'tx-2')) ||
-              (Array.isArray(cloudData.wallets) &&
-                cloudData.wallets.some((w: any) => w.id === 'w-bca' && w.balance === 5200000));
-
-            if (hasLegacySample) {
-              const cleanState = clearAllData();
-              setState(cleanState);
-              lastSavedStateRef.current = cleanState;
-              saveUserFinancialState(user.uid, cleanState).catch(() => {});
-            } else {
-              setState(cloudData);
-              saveState(cloudData);
-              lastSavedStateRef.current = cloudData;
-            }
-          } else {
-            // New cloud user: check if user has existing local data before wiping
-            setState((currentState) => {
-              const hasExistingData =
-                currentState.transactions.length > 0 ||
-                currentState.dailyExpenses.length > 0 ||
-                currentState.jajanItems.length > 0;
-
-              if (hasExistingData) {
-                lastSavedStateRef.current = currentState;
-                saveUserFinancialState(user.uid, currentState).catch(() => {});
-                return currentState;
-              } else {
-                const cleanState = clearAllData();
-                lastSavedStateRef.current = cleanState;
-                saveUserFinancialState(user.uid, cleanState).catch(() => {});
-                return cleanState;
-              }
-            });
-          }
-          isHydratedRef.current = true;
-          setSyncStatus('synced');
-        })
-        .catch(() => {
-          if (!isCancelled) {
-            isHydratedRef.current = true;
-            setSyncStatus('idle');
-          }
-        });
-
-      // 2. Real-time subscription so changes made in another browser instantly sync
-      const unsubscribe = subscribeUserFinancialState(user.uid, (incomingState) => {
-        if (isCancelled) return;
-        const currentSavedStr = JSON.stringify(lastSavedStateRef.current);
-        const incomingStr = JSON.stringify(incomingState);
-        if (currentSavedStr !== incomingStr) {
-          lastSavedStateRef.current = incomingState;
-          setState(incomingState);
-          saveState(incomingState);
-          setSyncStatus('synced');
-        }
-      });
-
-      return () => {
-        isCancelled = true;
-        unsubscribe();
-      };
-    } else {
-      isHydratedRef.current = true;
-      setSyncStatus('idle');
-    }
-  }, [user?.uid, user?.isGuest]);
-
-  // Sync to Firebase Cloud ONLY when financial data actually changes (add/edit/delete/transfer)
-  useEffect(() => {
-    if (!user || user.isGuest) return;
-    if (!isHydratedRef.current) return;
-
-    const prev = lastSavedStateRef.current;
-    if (prev) {
-      const hasFinancialDataChanged =
-        prev.transactions !== state.transactions ||
-        prev.wallets !== state.wallets ||
-        prev.budgets !== state.budgets ||
-        prev.plans !== state.plans ||
-        prev.dailyExpenses !== state.dailyExpenses ||
-        prev.jajanItems !== state.jajanItems;
-
-      if (!hasFinancialDataChanged) return;
-    }
-
-    lastSavedStateRef.current = state;
-    // Send directly to Firestore in the background
-    saveUserFinancialState(user.uid, state)
-      .then((ok) => {
-        if (ok) setSyncStatus('synced');
-      })
-      .catch(() => {});
-  }, [state, user]);
+    setIsTxModalOpen(false);
+    setIsTransferModalOpen(false);
+    setIsWalletModalOpen(false);
+    setIsBudgetModalOpen(false);
+    setIsPlanModalOpen(false);
+    setIsDailyExpenseModalOpen(false);
+    setIsJajanModalOpen(false);
+    setConfirmDialog(current => ({ ...current, isOpen: false }));
+  }, [account?.revision]);
 
   // Sync theme to HTML class
   useEffect(() => {
@@ -222,6 +125,17 @@ export const App: React.FC = () => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const setState = (update: React.SetStateAction<AppState>) => {
+    const next = typeof update === 'function' ? update(state) : update;
+    if (next === state) return;
+    save(next)
+      .then(() => showToast('Perubahan tersimpan.', 'success'))
+      .catch((err: Error) => {
+        console.error(err);
+        showToast('code' in err ? 'Gagal menyimpan ke Firestore. Periksa koneksi dan izin akun.' : err.message, 'error');
+      });
+  };
+
   // Toggle Theme
   const handleToggleTheme = () => {
     setState((prev) => ({
@@ -230,13 +144,7 @@ export const App: React.FC = () => {
     }));
   };
 
-  // Month navigation
-  const handleSelectMonth = (month: string) => {
-    setState((prev) => ({
-      ...prev,
-      selectedMonth: month,
-    }));
-  };
+  const handleSelectMonth = setSelectedMonth;
 
   // Keyboard shortcut: '+' to add transaction when outside inputs
   useEffect(() => {
@@ -293,7 +201,6 @@ export const App: React.FC = () => {
         updatedTransactions = updatedTransactions.map((t) =>
           t.id === existingId ? { ...t, ...txData } : t
         );
-        showToast('Catatan transaksi berhasil diperbarui.', 'success');
       } else {
         // Transaksi Baru
         const newTx: Transaction = {
@@ -313,7 +220,6 @@ export const App: React.FC = () => {
         }
 
         updatedTransactions = [newTx, ...updatedTransactions];
-        showToast('Transaksi baru berhasil dicatat.', 'success');
       }
 
       return {
@@ -365,7 +271,6 @@ export const App: React.FC = () => {
             jajanItems: prev.jajanItems.filter((j) => j.transactionId !== id),
           };
         });
-        showToast('Transaksi berhasil dihapus.', 'info');
       },
     });
   };
@@ -407,7 +312,6 @@ export const App: React.FC = () => {
       };
     });
 
-    showToast('Transfer saldo antar dompet berhasil.', 'success');
   };
 
   // Wallet CRUD
@@ -432,7 +336,6 @@ export const App: React.FC = () => {
       }
     });
 
-    showToast(existingId ? 'Dompet berhasil diperbarui.' : 'Dompet baru berhasil ditambahkan.', 'success');
   };
 
   const handleDeleteWallet = (id: string) => {
@@ -456,7 +359,6 @@ export const App: React.FC = () => {
           ...prev,
           wallets: prev.wallets.filter((w) => w.id !== id),
         }));
-        showToast('Dompet berhasil dihapus.', 'info');
       },
     });
   };
@@ -495,7 +397,6 @@ export const App: React.FC = () => {
       }
     });
 
-    showToast('Batas anggaran kategori berhasil disimpan.', 'success');
   };
 
   const handleDeleteBudget = (id: string) => {
@@ -511,7 +412,6 @@ export const App: React.FC = () => {
           ...prev,
           budgets: prev.budgets.filter((b) => b.id !== id),
         }));
-        showToast('Batas anggaran berhasil dihapus.', 'info');
       },
     });
   };
@@ -647,7 +547,6 @@ export const App: React.FC = () => {
         transactions: updatedTxs,
       };
     });
-    showToast('Rencana & saldo dompet berhasil diperbarui.', 'success');
   };
 
   const handleDeletePlan = (id: string) => {
@@ -684,7 +583,6 @@ export const App: React.FC = () => {
               : prev.transactions,
           };
         });
-        showToast('Rencana berhasil dihapus & saldo dipulihkan.', 'info');
       },
     });
   };
@@ -732,7 +630,6 @@ export const App: React.FC = () => {
             ? { ...d, ...data, total: totalAmount }
             : d
         );
-        showToast('Pengeluaran sehari-hari berhasil diperbarui.', 'success');
       } else {
         const txId = 'tx-de-' + Date.now();
         const newTx: Transaction = {
@@ -760,7 +657,6 @@ export const App: React.FC = () => {
 
         updatedDaily = [newItem, ...updatedDaily];
         updatedTxs = [newTx, ...updatedTxs];
-        showToast('Pengeluaran sehari-hari dicatat & saldo dipotong.', 'success');
       }
 
       return {
@@ -796,7 +692,6 @@ export const App: React.FC = () => {
             transactions: prev.transactions.filter((t) => t.id !== item.transactionId),
           };
         });
-        showToast('Catatan berhasil dihapus & saldo dipulihkan.', 'info');
       },
     });
   };
@@ -841,7 +736,6 @@ export const App: React.FC = () => {
         updatedJajan = updatedJajan.map((j) =>
           j.id === existingId ? { ...j, ...data } : j
         );
-        showToast('Catatan jajan berhasil diperbarui.', 'success');
       } else {
         const txId = 'tx-jj-' + Date.now();
         const newTx: Transaction = {
@@ -868,7 +762,6 @@ export const App: React.FC = () => {
 
         updatedJajan = [newItem, ...updatedJajan];
         updatedTxs = [newTx, ...updatedTxs];
-        showToast('Catatan jajan disimpan & saldo dipotong.', 'success');
       }
 
       return {
@@ -904,7 +797,6 @@ export const App: React.FC = () => {
             transactions: prev.transactions.filter((t) => t.id !== item.transactionId),
           };
         });
-        showToast('Catatan jajan dihapus & saldo dipulihkan.', 'info');
       },
     });
   };
@@ -924,46 +816,25 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleManualCloudSync = async () => {
-    if (!user || user.isGuest) {
-      showToast('Mode Tamu hanya tersimpan di browser lokal.', 'info');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      const ok = await saveUserFinancialState(user.uid, state);
-      if (ok) {
-        setSyncStatus('synced');
-        showToast('Data berhasil dicadangkan ke Firebase Cloud!', 'success');
-      } else {
-        setSyncStatus('idle');
-        showToast('Sinkronisasi cloud selesai.', 'info');
-      }
-    } catch (err: any) {
-      setSyncStatus('error');
-      showToast('Gagal mencadangkan ke cloud: ' + (err.message || 'Error'), 'error');
-    }
-  };
-
-  if (loading) {
+  if (!account) {
     return (
-      <div className="min-h-screen bg-[#fdfbf7] dark:bg-background flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground border-2 border-border shadow-brutal-sm flex items-center justify-center animate-bounce mb-3">
-          <Icon name="wallet" className="w-6 h-6" />
-        </div>
-        <p className="text-xs font-bold text-muted-foreground animate-pulse">Memuat Duit Gua...</p>
-      </div>
+      <main className="min-h-screen bg-background text-foreground grid place-content-center gap-4 text-center p-6">
+        <p role="status">{error || (navigator.onLine ? 'Menghubungkan ke Firestore...' : 'Koneksi terputus. Menunggu internet...')}</p>
+        <button onClick={retry} className="font-bold text-primary">Coba lagi</button>
+        <button onClick={logout}>Keluar</button>
+      </main>
     );
-  }
-
-  if (!user) {
-    return <AuthView />;
   }
 
   const totalBalance = state.wallets.reduce((sum, w) => sum + w.balance, 0);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col lg:flex-row w-full transition-colors">
+      {saving && (
+        <div role="status" className="fixed inset-0 z-[100] flex items-start justify-center bg-background/30 pt-4">
+          <span className="rounded-lg bg-card p-3 shadow">Menyimpan...</span>
+        </div>
+      )}
       {/* Toast Notification Container */}
       <ToastContainer toasts={toasts} onDismiss={handleDismissToast} />
 
@@ -1222,8 +1093,6 @@ export const App: React.FC = () => {
         onUpdateState={setState}
         onToggleTheme={handleToggleTheme}
         onShowToast={showToast}
-        syncStatus={syncStatus}
-        onManualSync={handleManualCloudSync}
       />
 
       {/* Global Confirm Dialog */}
@@ -1239,4 +1108,4 @@ export const App: React.FC = () => {
       />
     </div>
   );
-};
+}

@@ -19,8 +19,8 @@
 
 - **Tampilan Mobile-First & Soft Neo-Brutalism**: Desain modern dengan garis tegas, bayangan taktil, dan navigasi bawah yang nyaman untuk pengoperasian satu tangan di HP. Mendukung Mode Terang & Gelap.
 - **PWA (Bisa Diinstal di HP)**: Dapat dipasang langsung di layar utama smartphone (Android & iPhone) tanpa perlu download dari Play Store/App Store. Berjalan mulus secara *standalone*.
-- **Login Fleksibel**: Mendukung **Masuk dengan Google**, Email & Password, atau langsung coba lewat **Mode Tamu (Offline)**.
-- **Sinkronisasi Cloud & Offline-First**: Data tersimpan otomatis di HP secara offline dan tersinkron ke cloud Firebase saat online sehingga aman diakses multi-perangkat.
+- **Login** menggunakan akun Google atau email dan kata sandi.
+- **Sinkronisasi realtime** menggunakan Cloud Firestore. Perubahan memerlukan koneksi dan konfirmasi server. Gunakan akun yang sama di setiap perangkat.
 - **Multi-Dompet & Transfer**: Kelola berbagai jenis rekening (Tunai, Bank, E-Wallet) dan catat transfer antar dompet dengan validasi saldo otomatis.
 - **Catat Transaksi Cepat**: Input pengeluaran & pemasukan dengan tombol hitung nominal cepat (+10k, +50k, +100k) dan filter kategori.
 - **Pelacak Jajan & Nongkrong**: Form praktis khusus untuk mencatat jajan santai, ngopi, dan makan harian agar pengeluaran kecil tidak boncos.
@@ -43,7 +43,6 @@ Buat file `.env` di folder utama aplikasi dengan data dari Firebase Console Anda
 ```env
 VITE_FIREBASE_API_KEY=AIzaSy...
 VITE_FIREBASE_AUTH_DOMAIN=project-id.firebaseapp.com
-VITE_FIREBASE_DATABASE_URL=https://project-id-default-rtdb.firebaseio.com
 VITE_FIREBASE_PROJECT_ID=project-id
 VITE_FIREBASE_STORAGE_BUCKET=project-id.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000
@@ -63,3 +62,11 @@ npm run build
 ```
 
 Hasil build produksi otomatis siap saji di folder `dist/` untuk di-upload ke Vercel, Netlify, atau Firebase Hosting.
+
+### Keamanan dan pengujian Firestore
+
+Setiap akun menggunakan koleksi `users/{uid}/finance`. Dokumen `meta` menyimpan versi data dan tema. Setiap catatan memiliki dokumen sendiri. Saldo, transaksi terkait, dan versi disimpan bersama dalam satu transaksi Firestore. Jika data sudah berubah, periksa versi terbaru sebelum mengulangi perubahan.
+
+Sebelum menyimpan data pribadi, terapkan aturan di `firestore.rules` melalui Firebase Console. Jika proyek digunakan bersama aplikasi lain, gabungkan aturan yang relevan dan hapus izin publik yang tumpang tindih. File ini hanya mengizinkan akses ke koleksi keuangan milik pengguna yang masuk. Versi lama yang menulis ke `users/{uid}.state` harus dihentikan. Data lama tidak diimpor otomatis.
+
+Untuk menguji tanpa menyentuh produksi, jalankan emulator Firestore di port 8793 dengan proyek `demo-duit` dan aturan di atas, lalu jalankan `node tests/firestore.mjs`.

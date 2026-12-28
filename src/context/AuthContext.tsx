@@ -6,230 +6,94 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  GoogleAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   signOut,
   sendPasswordResetEmail,
   onAuthStateChanged,
   User as FirebaseUser,
 } from 'firebase/auth';
-import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
+import { firebase } from '../lib/firebase';
 
 export interface AuthUser {
   uid: string;
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
-  isGuest: boolean;
 }
 
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
-  isFirebaseReady: boolean;
-  login: (email: string, pass: string) => Promise<void>;
+  login: (email: string, pass: string, remember: boolean) => Promise<void>;
   register: (name: string, email: string, pass: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  loginAsGuest: () => void;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const LOCAL_USER_KEY = 'duit_gua_auth_session';
+const { auth } = firebase ?? {};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const isFirebaseReady = isFirebaseConfigured();
 
-  // Listen to Auth State and Redirect Result
+  const [redirectError, setRedirectError] = useState(false);
   useEffect(() => {
-    if (auth) {
-      // Check for redirect result from Google Sign-In
-      getRedirectResult(auth)
-        .then((result) => {
-          if (result && result.user) {
-            setUser({
-              uid: result.user.uid,
-              email: result.user.email,
-              displayName: result.user.displayName || result.user.email?.split('@')[0] || 'Pengguna',
-              photoURL: result.user.photoURL,
-              isGuest: false,
-            });
-          }
-        })
-        .catch(() => {
-          // Quiet catch for redirect listener
-        });
-
-      const unsubscribe = onAuthStateChanged(auth, (fbUser: FirebaseUser | null) => {
-        if (fbUser) {
-          setUser({
-            uid: fbUser.uid,
-            email: fbUser.email,
-            displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Pengguna',
-            photoURL: fbUser.photoURL,
-            isGuest: false,
-          });
-        } else {
-          // Check for guest or offline session
-          const localSession = localStorage.getItem(LOCAL_USER_KEY);
-          if (localSession) {
-            try {
-              setUser(JSON.parse(localSession));
-            } catch {
-              setUser(null);
-            }
-          } else {
-            setUser(null);
-          }
-        }
-        setLoading(false);
-      });
-      return () => unsubscribe();
-    } else {
-      // Offline / Mock Auth Session Check
-      const localSession = localStorage.getItem(LOCAL_USER_KEY);
-      if (localSession) {
-        try {
-          setUser(JSON.parse(localSession));
-        } catch {
-          setUser(null);
-        }
-      }
+    if (!auth) return;
+    getRedirectResult(auth).catch(() => setRedirectError(true));
+    return onAuthStateChanged(auth, (current) => {
+      setUser(current);
       setLoading(false);
-    }
+    });
   }, []);
 
-  const login = async (email: string, pass: string) => {
-    if (auth) {
-      await signInWithEmailAndPassword(auth, email, pass);
-    } else {
-      // Mock Login simulation
-      await new Promise((res) => setTimeout(res, 600));
-      const mockUser: AuthUser = {
-        uid: `user_${Date.now()}`,
-        email,
-        displayName: email.split('@')[0],
-        photoURL: null,
-        isGuest: false,
-      };
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(mockUser));
-      setUser(mockUser);
-    }
+  if (!auth) {
+    return <p role="alert" className="p-6">Firebase belum terhubung. Periksa konfigurasi aplikasi.</p>;
+  }
+
+  const login = async (email: string, pass: string, remember: boolean) => {
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+    await signInWithEmailAndPassword(auth, email, pass);
   };
 
   const register = async (name: string, email: string, pass: string) => {
-    if (auth) {
-      const cred = await createUserWithEmailAndPassword(auth, email, pass);
-      if (cred.user) {
-        await updateProfile(cred.user, { displayName: name });
-        setUser({
-          uid: cred.user.uid,
-          email: cred.user.email,
-          displayName: name,
-          photoURL: null,
-          isGuest: false,
-        });
-      }
-    } else {
-      // Mock Register simulation
-      await new Promise((res) => setTimeout(res, 600));
-      const mockUser: AuthUser = {
-        uid: `user_${Date.now()}`,
-        email,
-        displayName: name,
-        photoURL: null,
-        isGuest: false,
-      };
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(mockUser));
-      setUser(mockUser);
-    }
+    const { user } = await createUserWithEmailAndPassword(auth, email, pass);
+    await updateProfile(user, { displayName: name });
   };
 
   const loginWithGoogle = async () => {
-    if (auth) {
-      try {
-        const result = await signInWithPopup(auth, googleProvider);
-        if (result && result.user) {
-          setUser({
-            uid: result.user.uid,
-            email: result.user.email,
-            displayName: result.user.displayName || result.user.email?.split('@')[0] || 'Pengguna',
-            photoURL: result.user.photoURL,
-            isGuest: false,
-          });
-        }
-      } catch (popupErr: any) {
-        // If popup is blocked by browser, automatically fallback to redirect
-        if (
-          popupErr.code === 'auth/popup-blocked' ||
-          popupErr.code === 'auth/cancelled-popup-request' ||
-          popupErr.message?.includes('popup')
-        ) {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        }
-        throw popupErr;
-      }
-    } else {
-      // Mock Google Login simulation
-      await new Promise((res) => setTimeout(res, 600));
-      const mockUser: AuthUser = {
-        uid: `google_user_${Date.now()}`,
-        email: 'user.demo@gmail.com',
-        displayName: 'Google Demo User',
-        photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-        isGuest: false,
-      };
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(mockUser));
-      setUser(mockUser);
+    setRedirectError(false);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'auth/popup-blocked') throw error;
+      await signInWithRedirect(auth, provider);
     }
   };
 
-  const loginAsGuest = () => {
-    const guestUser: AuthUser = {
-      uid: 'guest_user',
-      email: 'tamu@duitgua.local',
-      displayName: 'Tamu Duit Gua',
-      photoURL: null,
-      isGuest: true,
-    };
-    localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(guestUser));
-    setUser(guestUser);
-  };
-
-  const logout = async () => {
-    if (auth) {
-      await signOut(auth);
-    }
-    localStorage.removeItem(LOCAL_USER_KEY);
-    setUser(null);
-  };
-
-  const resetPassword = async (email: string) => {
-    if (auth) {
-      await sendPasswordResetEmail(auth, email);
-    } else {
-      await new Promise((res) => setTimeout(res, 600));
-      // Mock success
-    }
-  };
+  const logout = () => signOut(auth);
+  const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        isFirebaseReady,
         login,
         register,
         loginWithGoogle,
-        loginAsGuest,
         logout,
         resetPassword,
       }}
     >
+      {redirectError && !user && <p role="alert">Login Google gagal. Silakan coba lagi.</p>}
       {children}
     </AuthContext.Provider>
   );

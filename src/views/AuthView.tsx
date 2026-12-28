@@ -7,7 +7,7 @@ interface AuthViewProps {
 }
 
 export const AuthView: React.FC<AuthViewProps> = () => {
-  const { login, register, loginWithGoogle, loginAsGuest, resetPassword } = useAuth();
+  const { login, register, loginWithGoogle, resetPassword } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [showPassword, setShowPassword] = useState(false);
@@ -60,7 +60,7 @@ export const AuthView: React.FC<AuthViewProps> = () => {
 
     try {
       if (mode === 'login') {
-        await login(email.trim(), password);
+        await login(email.trim(), password, rememberMe);
       } else {
         await register(name.trim(), email.trim(), password);
       }
@@ -355,18 +355,6 @@ export const AuthView: React.FC<AuthViewProps> = () => {
             <Icon name="google" className="w-4 h-4" />
             <span>Lanjutkan dengan Google</span>
           </button>
-
-          {/* Guest Mode Entry */}
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={loginAsGuest}
-              className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 font-extrabold text-xs border-2 border-amber-500/40 border-dashed transition-all flex items-center justify-center gap-2"
-            >
-              <Icon name="user" className="w-3.5 h-3.5" />
-              <span>Masuk sebagai Tamu (Mode Offline Lokal)</span>
-            </button>
-          </div>
         </div>
       </div>
 
